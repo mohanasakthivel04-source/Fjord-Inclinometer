@@ -88,6 +88,12 @@ window.FjordState = (function () {
       calvingTimer: 14,      // seconds until next glacier-calving event
       calvingWarnTimer: 0,   // active warning countdown before iceberg drops
 
+      // Level 1 beginner tutorial progress
+      tutMovedSled: false,
+      tutHeldSafe: 0,
+      tutUsedDampener: false,
+      tutComplete: false,
+
       // Floating callouts
       popups: []
     };

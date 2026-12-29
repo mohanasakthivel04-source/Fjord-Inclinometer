@@ -1800,6 +1800,44 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
+  function drawLevel1Tutorial(ctx, layout, session) {
+    if (session.sector !== 1 || session.tutComplete || session.mode !== "playing") return;
+    const x = layout.isMobile ? 12 : 20;
+    const y = layout.isMobile ? 116 : 74;
+    const w = layout.isMobile ? 210 : 238;
+    const h = 88;
+
+    const steps = [
+      { done: session.tutMovedSled, text: "A / D or ← / →  Slide ballast sled" },
+      { done: session.tutHeldSafe >= 2.5, text: "Keep plumb-bob in ±18° SAFE zone" },
+      { done: session.tutUsedDampener, text: "SPACE  Engage stabilizer dampener" }
+    ];
+
+    ctx.save();
+    ctx.fillStyle = "rgba(9, 21, 30, 0.80)";
+    ctx.strokeStyle = "rgba(212, 171, 98, 0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = CFG.COLORS.brassBright;
+    ctx.font = "700 9.5px Consolas, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("LEVEL 1 · TRAINING ROUTE", x + 12, y + 15);
+
+    ctx.font = "600 10.5px Segoe UI, system-ui, sans-serif";
+    for (let i = 0; i < steps.length; i++) {
+      const s = steps[i];
+      const ry = y + 36 + i * 20;
+      ctx.fillStyle = s.done ? CFG.COLORS.tealBright : "rgba(239, 244, 246, 0.88)";
+      ctx.fillText(`${s.done ? "✓" : "○"}  ${s.text}`, x + 12, ry);
+    }
+    ctx.restore();
+  }
+
   function drawHazardWarning(ctx, layout, session) {
     const threat = session.nearestThreat;
     if (!threat) return;
@@ -1969,6 +2007,7 @@ window.FjordRenderer = (function () {
       drawRouteIndicator(ctx, layout, session);
       drawHazardWarning(ctx, layout, session);
       drawCalvingWarning(ctx, layout, session, palette);
+      drawLevel1Tutorial(ctx, layout, session);
       drawPopupsAndBanner(ctx, width, height, session, palette);
     }
 

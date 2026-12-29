@@ -468,6 +468,29 @@ window.FjordGame = function (canvas, ui) {
       session.nextBeaconDist = Math.max(330, 470 - (session.sector - 1) * 14) + Math.random() * 110;
     }
 
+    // Level 1 calm Arctic onboarding pacing & tutorial progress
+    const isLevel1 = session.sector === 1;
+    if (isLevel1) {
+      session.waveAmp = Math.min(13, session.waveAmp);
+      session.waveSpeed = Math.min(1.25, session.waveSpeed);
+      session.routeBankDeg *= 0.45;
+      session.windTarget *= 0.35;
+      if (!session.tutComplete) {
+        if (Math.abs(vessel.sledPos) > 0.22) session.tutMovedSled = true;
+        if (session.tutMovedSled && Math.abs(vessel.tiltDeg) <= CFG.SAFE_TILT_DEG) {
+          session.tutHeldSafe = Math.min(2.5, session.tutHeldSafe + dt);
+        }
+        if (session.ballastActive) session.tutUsedDampener = true;
+        if (session.tutMovedSled && session.tutHeldSafe >= 2.5 && session.tutUsedDampener) {
+          session.tutComplete = true;
+          session.popups.push(
+            ENT.createPopup(vesselX, waterY + wave.offsetY - 108 * layout.entityScale, "TRAINING COMPLETE!", CFG.COLORS.tealBright)
+          );
+          AUDIO.playSectorUp();
+        }
+      }
+    }
+
     // --- Dynamic Glacier-Calving Event (warning rumble -> calved iceberg enters route) ---
     if (session.calvingWarnTimer > 0) {
       session.calvingWarnTimer = Math.max(0, session.calvingWarnTimer - dt);
@@ -486,7 +509,7 @@ window.FjordGame = function (canvas, ui) {
         AUDIO.playHit();
         session.calvingTimer = Math.max(10, 18 - (session.sector - 1) * 1.1) + Math.random() * 5;
       }
-    } else {
+    } else if (!isLevel1 || session.readings >= 2) {
       session.calvingTimer -= dt;
       if (session.calvingTimer <= 0) {
         session.calvingWarnTimer = 2.2;
