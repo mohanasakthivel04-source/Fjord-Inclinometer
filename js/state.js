@@ -50,6 +50,10 @@ window.FjordState = (function () {
       hull: CFG.MAX_HULL,
       ballast: 100,
       ballastActive: false,
+      battery: 100,
+      batteryLow: false,
+      dashActive: false,
+      dashWarnCooldown: 0,
       dampenerTimer: 0,      // remaining active duration (s)
       dampenerCooldown: 0,   // remaining cooldown (s)
       dampenerPulse: 0,      // 0..1 expanding activation ring

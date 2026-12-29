@@ -12,6 +12,14 @@ window.FJORD_CONFIG = {
   DANGER_TILT_DEG: 30,      // beyond ±30° = dangerous balance condition
   CAPSIZE_TILT_DEG: 44.5,
 
+  // Battery & high-speed ballast sled dash
+  BATTERY_DASH_DRAIN: 34,     // %/s while high-speed dashing
+  BATTERY_REGEN_REST: 14,     // %/s while resting (not steering)
+  BATTERY_REGEN_MOVE: 6.5,    // %/s during normal movement
+  BATTERY_LOW_THRESHOLD: 25,  // % low-battery warning threshold
+  BATTERY_MIN_DASH: 10,       // % minimum energy required to dash
+  DASH_SPEED_MULT: 1.65,      // speed & accel multiplier while dashing
+
   // Movable ballast sled physics
   SLED_ACCEL: 5.2,          // normalized rail units/s^2 from player input
   SLED_DRAG: 3.4,           // natural rail runner friction

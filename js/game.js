@@ -240,7 +240,9 @@ window.FjordGame = function (canvas, ui) {
     const moveLeft = input.leftKeys.size > 0 || input.touchLeft;
     const moveRight = input.rightKeys.size > 0 || input.touchRight;
     const steerInput = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
-    const wantsBallast = input.ballastKeys.size > 0 || input.touchBallast;
+    // Space triggers the timed Dampener; Shift triggers high-speed sled dash
+    const wantsDampener = input.ballastKeys.has("Space") || input.touchBallast;
+    const wantsDash = (input.ballastKeys.has("ShiftLeft") || input.ballastKeys.has("ShiftRight")) && steerInput !== 0;
 
     // --- SPACE-key Dampener Ability (timed active stabilization + cooldown) ---
     if (session.dampenerTimer > 0) {
@@ -252,7 +254,26 @@ window.FjordGame = function (canvas, ui) {
       session.dampenerPulse = Math.max(0, session.dampenerPulse - dt * 1.9);
     }
 
-    if (wantsBallast && session.dampenerTimer <= 0 && session.dampenerCooldown <= 0) {
+    // --- Battery recovery & high-speed sled dash gating ---
+    if (session.dashWarnCooldown > 0) session.dashWarnCooldown -= dt;
+    if (wantsDash && session.battery >= CFG.BATTERY_MIN_DASH) {
+      session.dashActive = true;
+      session.battery = Math.max(0, session.battery - CFG.BATTERY_DASH_DRAIN * dt);
+    } else {
+      if (wantsDash && session.dashWarnCooldown <= 0) {
+        session.popups.push(
+          ENT.createPopup(vesselX, waterY + wave.offsetY - 96 * layout.entityScale, "LOW BATTERY", CFG.COLORS.danger)
+        );
+        AUDIO.playWarn();
+        session.dashWarnCooldown = 0.85;
+      }
+      session.dashActive = false;
+      const regenRate = steerInput === 0 ? CFG.BATTERY_REGEN_REST : CFG.BATTERY_REGEN_MOVE;
+      session.battery = Math.min(100, session.battery + regenRate * dt);
+    }
+    session.batteryLow = session.battery <= CFG.BATTERY_LOW_THRESHOLD;
+
+    if (wantsDampener && session.dampenerTimer <= 0 && session.dampenerCooldown <= 0) {
       session.dampenerTimer = CFG.DAMPENER_DURATION;
       session.dampenerCooldown = CFG.DAMPENER_COOLDOWN;
       session.dampenerPulse = 1.0;
@@ -275,7 +296,8 @@ window.FjordGame = function (canvas, ui) {
     }
 
     // --- Movable Ballast Sled horizontal physics (-1 = port, +1 = starboard) ---
-    let sledAccel = steerInput * CFG.SLED_ACCEL;
+    const dashMult = session.dashActive ? CFG.DASH_SPEED_MULT : 1;
+    let sledAccel = steerInput * CFG.SLED_ACCEL * dashMult;
     // Slight gravity slide when the glacier-floe is tilted
     sledAccel += Math.sin((vessel.tiltDeg * Math.PI) / 180) * 1.1;
     // Auto-centering magnetic assist while stabilizer ballast is engaged
@@ -284,8 +306,9 @@ window.FjordGame = function (canvas, ui) {
     }
     const prevSledVel = vessel.sledVel;
     const sledDrag = session.ballastActive ? CFG.SLED_DRAG * 1.7 : CFG.SLED_DRAG;
+    const maxSledSpeed = CFG.SLED_MAX_SPEED * dashMult;
     vessel.sledVel += (sledAccel - vessel.sledVel * sledDrag) * dt;
-    vessel.sledVel = Math.max(-CFG.SLED_MAX_SPEED, Math.min(CFG.SLED_MAX_SPEED, vessel.sledVel));
+    vessel.sledVel = Math.max(-maxSledSpeed, Math.min(maxSledSpeed, vessel.sledVel));
     const netSledAccel = (vessel.sledVel - prevSledVel) / dt;
     vessel.sledPos += vessel.sledVel * dt;
 

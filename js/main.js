@@ -14,6 +14,9 @@
   const hudComboChip = document.getElementById("hud-combo-chip");
   const hudCombo = document.getElementById("hud-combo");
   const hullFill = document.getElementById("hull-fill");
+  const batteryFill = document.getElementById("battery-fill");
+  const hudBatteryPct = document.getElementById("hud-battery-pct");
+  const hudBatteryChip = document.getElementById("hud-battery-chip");
   const ballastFill = document.getElementById("ballast-fill");
   const hudDampenerState = document.getElementById("hud-dampener-state");
   const hudStabilityChip = document.getElementById("hud-stability-chip");
@@ -79,6 +82,27 @@
     hudStabilityState.className = `stability-badge ${stabClass}`;
     hudStabilityChip.classList.remove("stable", "warning", "critical");
     hudStabilityChip.classList.add(stabClass);
+
+    const batPct = Math.max(0, Math.min(100, Math.round(session.battery != null ? session.battery : 100)));
+    if (batteryFill && hudBatteryPct) {
+      batteryFill.style.width = `${batPct}%`;
+      if (session.batteryLow || batPct <= 25) {
+        batteryFill.style.background = "linear-gradient(90deg, #e2645a, #ff9d94)";
+        hudBatteryPct.textContent = batPct < 10 ? "LOW!" : `${batPct}%`;
+        hudBatteryPct.style.color = "#ffb4ad";
+        if (hudBatteryChip) hudBatteryChip.style.borderColor = "rgba(226, 100, 90, 0.85)";
+      } else if (session.dashActive) {
+        batteryFill.style.background = "linear-gradient(90deg, #f2b857, #fff0bf)";
+        hudBatteryPct.textContent = `${batPct}%`;
+        hudBatteryPct.style.color = "#f2cf8d";
+        if (hudBatteryChip) hudBatteryChip.style.borderColor = "rgba(242, 184, 87, 0.72)";
+      } else {
+        batteryFill.style.background = "linear-gradient(90deg, #3fb8a8, #7ee0c6)";
+        hudBatteryPct.textContent = `${batPct}%`;
+        hudBatteryPct.style.color = "#7ee0c6";
+        if (hudBatteryChip) hudBatteryChip.style.borderColor = "";
+      }
+    }
 
     ballastFill.style.width = `${Math.max(0, Math.min(100, session.ballast))}%`;
     if (hudDampenerState) {
