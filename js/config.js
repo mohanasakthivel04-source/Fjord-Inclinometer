@@ -53,6 +53,16 @@ window.FJORD_CONFIG = {
   READING_BALLAST_RECOVER: 20,
   READINGS_PER_SECTOR: 5,
 
+  // Expedition levels for Level Selection interface
+  LEVELS: [
+    { sector: 1, name: "Skagerrak Inlet", difficulty: "EASY", stars: 1, desc: "Calm dawn swell & gentle bends." },
+    { sector: 2, name: "Boreal Narrows", difficulty: "MODERATE", stars: 2, desc: "Shifting winds & heavier cargo." },
+    { sector: 3, name: "Alpenglow Sound", difficulty: "MODERATE", stars: 3, desc: "Steeper banks & drifting floes." },
+    { sector: 4, name: "Aurora Channel", difficulty: "HARD", stars: 3, desc: "Night visibility & active calving." },
+    { sector: 5, name: "Glacier Gorge", difficulty: "EXPERT", stars: 4, desc: "Tight cliffs & strong cross-gusts." },
+    { sector: 6, name: "Svalbard Abyss", difficulty: "EXTREME", stars: 5, desc: "Relentless swells & heavy ice." }
+  ],
+
   // World scroll & spawning
   BASE_SCROLL_SPEED: 165,   // world px/s
   SPEED_PER_SECTOR: 18,

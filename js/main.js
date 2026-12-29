@@ -5,6 +5,8 @@
   const touchControls = document.getElementById("touch-controls");
 
   const overlayMenu = document.getElementById("overlay-menu");
+  const overlayLevels = document.getElementById("overlay-levels");
+  const levelsGrid = document.getElementById("levels-grid");
   const overlayPause = document.getElementById("overlay-pause");
   const overlayGameOver = document.getElementById("overlay-gameover");
 
@@ -124,8 +126,47 @@
     menuBestSector.textContent = padTwo(session.bestSector);
   }
 
+  function renderLevelsGrid(bestSector) {
+    if (!levelsGrid) return;
+    const levels = window.FJORD_CONFIG.LEVELS || [];
+    levelsGrid.innerHTML = "";
+    for (let i = 0; i < levels.length; i++) {
+      const lvl = levels[i];
+      const unlocked = lvl.sector <= bestSector;
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `level-card${unlocked ? "" : " locked"}`;
+      card.disabled = !unlocked;
+      card.setAttribute("role", "listitem");
+
+      const pips = "●".repeat(lvl.stars) + "○".repeat(Math.max(0, 5 - lvl.stars));
+      const statusText = unlocked ? "UNLOCKED" : "LOCKED";
+      card.innerHTML = `
+        <div class="level-card-top">
+          <span class="level-sector">SECTOR ${padTwo(lvl.sector)}</span>
+          <span class="level-status${unlocked ? "" : " locked"}">${statusText}</span>
+        </div>
+        <div class="level-name">${lvl.name}</div>
+        <div class="level-desc">${unlocked ? lvl.desc : `Reach Sector ${padTwo(lvl.sector)} to unlock.`}</div>
+        <div class="level-diff">
+          <span>${lvl.difficulty}</span>
+          <span>${pips}</span>
+        </div>
+      `;
+
+      if (unlocked) {
+        card.addEventListener("click", function () {
+          overlayLevels.classList.add("hidden");
+          game.startNewGame(lvl.sector);
+        });
+      }
+      levelsGrid.appendChild(card);
+    }
+  }
+
   function handleModeChange(mode, session) {
     overlayMenu.classList.toggle("hidden", mode !== "menu");
+    if (overlayLevels) overlayLevels.classList.add("hidden");
     overlayPause.classList.toggle("hidden", mode !== "paused");
     overlayGameOver.classList.toggle("hidden", mode !== "gameover");
     hudTop.classList.toggle("hidden", mode === "menu");
@@ -152,8 +193,23 @@
 
   // Primary buttons
   document.getElementById("btn-start").addEventListener("click", function () {
-    game.startNewGame();
+    game.startNewGame(1);
   });
+  const btnLevels = document.getElementById("btn-levels");
+  if (btnLevels && overlayLevels) {
+    btnLevels.addEventListener("click", function () {
+      renderLevelsGrid(game.getSession().bestSector);
+      overlayMenu.classList.add("hidden");
+      overlayLevels.classList.remove("hidden");
+    });
+  }
+  const btnLevelsBack = document.getElementById("btn-levels-back");
+  if (btnLevelsBack && overlayLevels) {
+    btnLevelsBack.addEventListener("click", function () {
+      overlayLevels.classList.add("hidden");
+      overlayMenu.classList.remove("hidden");
+    });
+  }
   document.getElementById("btn-retry").addEventListener("click", function () {
     game.startNewGame();
   });

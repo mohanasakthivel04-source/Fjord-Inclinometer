@@ -688,10 +688,13 @@ window.FjordGame = function (canvas, ui) {
       rafId = window.requestAnimationFrame(frame);
     },
     resize: resize,
-    startNewGame: function () {
+    startNewGame: function (startSector) {
       AUDIO.unlock();
       AUDIO.playStart();
       session = STATE.createSession();
+      const chosenSector = Math.max(1, Number(startSector) || 1);
+      session.sector = chosenSector;
+      session.readings = (chosenSector - 1) * CFG.READINGS_PER_SECTOR;
       session.mode = "playing";
       session.sectorBannerTimer = 2.0;
       resetEntities();
