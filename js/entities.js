@@ -28,7 +28,11 @@ window.FjordEntities = (function () {
       splashTimer: 0,
       // Real damped pendulum state for the plumb-bob (in world degrees, 0° = straight down)
       plumbAngleDeg: 0,
-      plumbVel: 0
+      plumbVel: 0,
+      // Movable ballast sled riding horizontally across the glacier-floe rail (-1 .. +1)
+      sledPos: 0,
+      sledVel: 0,
+      sledPuffTimer: 0
     };
   }
 

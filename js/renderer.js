@@ -796,6 +796,126 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
+  function drawBallastSled(ctx, layout, vessel, session) {
+    const x = layout.width * layout.vesselXRatio;
+    const wave = ENT.sampleWave(x, session.worldX, session.time, session.waveAmp, session.waveSpeed);
+    const y = layout.waterY + wave.offsetY + vessel.bobY;
+    const railHalf = 100;
+    const sledX = vessel.sledPos * 82;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((vessel.tiltDeg * Math.PI) / 180);
+    ctx.scale(layout.entityScale, layout.entityScale);
+    ctx.translate(0, -17);
+
+    // 1. Horizontal steel/brass guide rail track across the floe deck
+    ctx.fillStyle = "rgba(12, 24, 34, 0.78)";
+    ctx.beginPath();
+    ctx.roundRect(-railHalf, -2.5, railHalf * 2, 5, 2.5);
+    ctx.fill();
+
+    // Subtle weight-distribution fill bar from center to current sled position
+    const loadColor =
+      Math.abs(vessel.sledPos) > 0.78
+        ? "rgba(226, 100, 90, 0.85)"
+        : Math.abs(vessel.sledPos) > 0.42
+          ? "rgba(242, 184, 87, 0.78)"
+          : "rgba(63, 184, 168, 0.72)";
+    ctx.fillStyle = loadColor;
+    const barStart = Math.min(0, sledX);
+    ctx.fillRect(barStart, -1.6, Math.abs(sledX), 3.2);
+
+    // Center zero tick on rail
+    ctx.fillStyle = CFG.COLORS.ivory;
+    ctx.fillRect(-1, -4, 2, 8);
+
+    // Tow / winch cable spanning full rail length
+    ctx.strokeStyle = "rgba(212, 171, 98, 0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-railHalf + 4, -6);
+    ctx.lineTo(railHalf - 4, -6);
+    ctx.stroke();
+
+    // Brass end-stop bumpers at left & right ends
+    const bumpLeftActive = vessel.sledPos <= -0.88;
+    const bumpRightActive = vessel.sledPos >= 0.88;
+    ctx.fillStyle = bumpLeftActive ? CFG.COLORS.amber : CFG.COLORS.brass;
+    ctx.beginPath();
+    ctx.roundRect(-railHalf - 3, -9, 6, 11, 1.5);
+    ctx.fill();
+    ctx.fillStyle = bumpRightActive ? CFG.COLORS.amber : CFG.COLORS.brass;
+    ctx.beginPath();
+    ctx.roundRect(railHalf - 3, -9, 6, 11, 1.5);
+    ctx.fill();
+
+    // 2. Movable weighted Ballast Sled carriage
+    ctx.save();
+    ctx.translate(sledX, 0);
+
+    // Contact shadow on snow deck
+    ctx.fillStyle = "rgba(15, 42, 58, 0.36)";
+    ctx.beginPath();
+    ctx.ellipse(0, 1.8, 22, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Twin curved steel sled runners
+    ctx.strokeStyle = "#b8d0db";
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-21, -2.5);
+    ctx.quadraticCurveTo(-18, 0.5, -14, 0.5);
+    ctx.lineTo(14, 0.5);
+    ctx.quadraticCurveTo(18, 0.5, 21, -2.5);
+    ctx.stroke();
+
+    // Sled chassis frame
+    const chassisGrad = ctx.createLinearGradient(0, -10, 0, -1);
+    chassisGrad.addColorStop(0, "#314b5b");
+    chassisGrad.addColorStop(1, "#162834");
+    ctx.fillStyle = chassisGrad;
+    ctx.strokeStyle = CFG.COLORS.brass;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-17, -9, 34, 8.5, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Stacked cast-iron & brass counterweight plates
+    ctx.fillStyle = "#1d2f3c";
+    ctx.strokeStyle = "#8ca5b2";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(-13, -15, 26, 6.5, 1.5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = CFG.COLORS.brass;
+    ctx.beginPath();
+    ctx.roundRect(-9, -20.5, 18, 5.5, 1.5);
+    ctx.fill();
+
+    // Top balance beacon LED (glows stronger when ballast magnet brake is active)
+    ctx.fillStyle = session.ballastActive ? "#fff0bf" : loadColor;
+    ctx.beginPath();
+    ctx.arc(0, -22.5, session.ballastActive ? 3.2 : 2.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Small downward center-of-mass triangle pointer beneath sled
+    ctx.fillStyle = loadColor;
+    ctx.beginPath();
+    ctx.moveTo(0, 7.5);
+    ctx.lineTo(-4.5, 2.5);
+    ctx.lineTo(4.5, 2.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+    ctx.restore();
+  }
+
   function drawInclinometerRig(ctx, layout, vessel, session) {
     const x = layout.width * layout.vesselXRatio;
     const wave = ENT.sampleWave(x, session.worldX, session.time, session.waveAmp, session.waveSpeed);
@@ -1546,9 +1666,10 @@ window.FjordRenderer = (function () {
       drawHazard(ctx, hazards[i], layout, session);
     }
 
-    // Central floating glacier-floe platform & detailed inclinometer rig resting on top
+    // Central floating glacier-floe platform, detailed inclinometer rig & movable ballast sled
     drawGlacierFloePlatform(ctx, layout, vessel, session, palette);
     drawInclinometerRig(ctx, layout, vessel, session);
+    drawBallastSled(ctx, layout, vessel, session);
 
     // Animated glacial water foreground
     drawWater(ctx, width, height, waterY, session, palette);

@@ -12,8 +12,14 @@ window.FJORD_CONFIG = {
   DANGER_TILT_DEG: 30,      // beyond ±30° = dangerous balance condition
   CAPSIZE_TILT_DEG: 44.5,
 
+  // Movable ballast sled physics
+  SLED_ACCEL: 5.2,          // normalized rail units/s^2 from player input
+  SLED_DRAG: 3.4,           // natural rail runner friction
+  SLED_MAX_SPEED: 1.85,     // normalized rail units/s
+  SLED_TORQUE: 66,          // deg/s^2 tipping torque at full sled offset (±1)
+
   // Vessel control & damping
-  CONTROL_TORQUE: 68,       // deg/s^2 from player steering
+  CONTROL_TORQUE: 14,       // subtle direct trim torque layered with sled weight
   RIGHTING_TORQUE: 18,      // passive keel stability toward wave slope
   ANGULAR_DAMPING: 2.35,    // natural water drag on roll velocity
   BALLAST_DAMPING: 6.4,     // extra roll damping when ballast engaged
