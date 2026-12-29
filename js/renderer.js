@@ -796,6 +796,266 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
+  function drawInclinometerRig(ctx, layout, vessel, session) {
+    const x = layout.width * layout.vesselXRatio;
+    const wave = ENT.sampleWave(x, session.worldX, session.time, session.waveAmp, session.waveSpeed);
+    const y = layout.waterY + wave.offsetY + vessel.bobY;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((vessel.tiltDeg * Math.PI) / 180);
+    ctx.scale(layout.entityScale, layout.entityScale);
+    // Anchor rig base firmly onto the flat snow deck of the glacier-floe
+    ctx.translate(0, -17);
+
+    // Invulnerability blink after ice strike
+    if (vessel.invulnTimer > 0 && Math.floor(vessel.invulnTimer * 16) % 2 === 0) {
+      ctx.globalAlpha = 0.72;
+    }
+
+    // Target-band lock aura around the rig
+    if (vessel.inTargetBand) {
+      ctx.strokeStyle = "rgba(126, 224, 198, 0.50)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -76, 62, Math.PI * 0.18, Math.PI * 0.82);
+      ctx.stroke();
+    }
+
+    // --- 1. Heavy anchored timber/slate base plate ---
+    const baseGrad = ctx.createLinearGradient(0, -10, 0, 2);
+    baseGrad.addColorStop(0, "#2f4959");
+    baseGrad.addColorStop(1, "#142531");
+    ctx.fillStyle = baseGrad;
+    ctx.strokeStyle = CFG.COLORS.brass;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-64, -10, 128, 12, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Brass anchor bolts along base plate
+    const bolts = [-52, -26, 26, 52];
+    ctx.fillStyle = CFG.COLORS.brassBright;
+    for (let i = 0; i < bolts.length; i++) {
+      ctx.beginPath();
+      ctx.arc(bolts[i], -4, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Side Arctic survey lantern post
+    ctx.strokeStyle = "#263d4b";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(52, -10);
+    ctx.lineTo(52, -52);
+    ctx.lineTo(42, -52);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 224, 152, 0.25)";
+    ctx.beginPath();
+    ctx.arc(42, -46, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffe29e";
+    ctx.beginPath();
+    ctx.arc(42, -46, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Side anemometer / pennant mast
+    ctx.strokeStyle = CFG.COLORS.brass;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-52, -10);
+    ctx.lineTo(-52, -74);
+    ctx.stroke();
+    const flutter = Math.sin(session.time * 9 + session.windForce * 0.1) * 3;
+    ctx.fillStyle = CFG.COLORS.danger;
+    ctx.beginPath();
+    ctx.moveTo(-52, -73);
+    ctx.lineTo(-76, -67 + flutter);
+    ctx.lineTo(-52, -61);
+    ctx.closePath();
+    ctx.fill();
+
+    // --- 2. Twin A-frame brass support struts ---
+    const pivotX = 0;
+    const pivotY = -82;
+    const strutGrad = ctx.createLinearGradient(-34, -82, 34, -10);
+    strutGrad.addColorStop(0, CFG.COLORS.brassBright);
+    strutGrad.addColorStop(0.5, CFG.COLORS.brass);
+    strutGrad.addColorStop(1, CFG.COLORS.brassDark);
+    ctx.strokeStyle = strutGrad;
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-36, -10);
+    ctx.lineTo(pivotX - 4, pivotY);
+    ctx.moveTo(36, -10);
+    ctx.lineTo(pivotX + 4, pivotY);
+    ctx.stroke();
+
+    // Thin dark bevel outline on struts
+    ctx.strokeStyle = "rgba(12, 25, 35, 0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-36, -10);
+    ctx.lineTo(pivotX - 4, pivotY);
+    ctx.moveTo(36, -10);
+    ctx.lineTo(pivotX + 4, pivotY);
+    ctx.stroke();
+
+    // Upper crossbar cap
+    ctx.fillStyle = "#1b303f";
+    ctx.strokeStyle = CFG.COLORS.brass;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-22, pivotY - 12, 44, 14, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // --- 3. Curved measuring scale arc (lower protractor) ---
+    const scaleR = 54;
+    function tiltToScaleAngle(deg) {
+      // 0° straight down (PI/2); ±45° swings left/right across lower arc
+      return Math.PI * 0.5 + (deg * Math.PI) / 180;
+    }
+
+    // Backing slate arc plate
+    ctx.fillStyle = "rgba(11, 24, 34, 0.90)";
+    ctx.strokeStyle = CFG.COLORS.brass;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, scaleR + 10, tiltToScaleAngle(-48), tiltToScaleAngle(48));
+    ctx.arc(pivotX, pivotY, scaleR - 14, tiltToScaleAngle(48), tiltToScaleAngle(-48), true);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Danger zones beyond ±34°
+    ctx.strokeStyle = "rgba(226, 100, 90, 0.78)";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, scaleR + 3, tiltToScaleAngle(-45), tiltToScaleAngle(-CFG.DANGER_TILT_DEG));
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, scaleR + 3, tiltToScaleAngle(CFG.DANGER_TILT_DEG), tiltToScaleAngle(45));
+    ctx.stroke();
+
+    // Green target calibration band on the physical rig scale
+    const bandStart = Math.max(-45, session.targetTilt - session.targetBand);
+    const bandEnd = Math.min(45, session.targetTilt + session.targetBand);
+    ctx.strokeStyle = vessel.inTargetBand
+      ? "rgba(126, 224, 198, 0.92)"
+      : "rgba(63, 184, 168, 0.52)";
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, scaleR + 3, tiltToScaleAngle(bandStart), tiltToScaleAngle(bandEnd));
+    ctx.stroke();
+
+    // Fine & major angle tick markings + degree numerals
+    for (let deg = -45; deg <= 45; deg += 5) {
+      const a = tiltToScaleAngle(deg);
+      const isMajor = deg % 15 === 0;
+      const isZero = deg === 0;
+      const rIn = isZero ? scaleR - 12 : isMajor ? scaleR - 9 : scaleR - 5;
+      const rOut = scaleR + 1;
+      ctx.strokeStyle = isZero ? CFG.COLORS.brassBright : isMajor ? CFG.COLORS.ivory : "rgba(239, 244, 246, 0.48)";
+      ctx.lineWidth = isZero ? 2.2 : isMajor ? 1.6 : 1;
+      ctx.beginPath();
+      ctx.moveTo(pivotX + Math.cos(a) * rIn, pivotY + Math.sin(a) * rIn);
+      ctx.lineTo(pivotX + Math.cos(a) * rOut, pivotY + Math.sin(a) * rOut);
+      ctx.stroke();
+    }
+
+    // Numeric markings at -30, 0, +30
+    ctx.fillStyle = CFG.COLORS.ivory;
+    ctx.font = "700 8px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const labels = [-30, 0, 30];
+    for (let i = 0; i < labels.length; i++) {
+      const d = labels[i];
+      const a = tiltToScaleAngle(d);
+      const lr = scaleR - 19;
+      ctx.fillText(d === 0 ? "0°" : `${d > 0 ? "+" : ""}${d}`, pivotX + Math.cos(a) * lr, pivotY + Math.sin(a) * lr);
+    }
+
+    // --- 4. Visible gravity-hanging plumb-bob ---
+    // Counter-rotate by vessel tilt so wire hangs straight down with gravity (+ subtle sway lag)
+    const swayLag = Math.max(-5, Math.min(5, -vessel.angularVel * 0.08));
+    const bobAngleDeg = -vessel.tiltDeg + swayLag;
+    const bobRad = (bobAngleDeg * Math.PI) / 180;
+    const wireLen = scaleR + 1;
+
+    ctx.save();
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(bobRad);
+
+    // Braided brass plumb line
+    ctx.strokeStyle = vessel.inTargetBand ? CFG.COLORS.tealBright : CFG.COLORS.brassBright;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, wireLen - 12);
+    ctx.stroke();
+
+    // Pointer tip crossing the scale ticks
+    ctx.strokeStyle = Math.abs(vessel.tiltDeg) >= CFG.DANGER_TILT_DEG ? CFG.COLORS.danger : "#fff3d1";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, wireLen - 14);
+    ctx.lineTo(0, wireLen + 6);
+    ctx.stroke();
+
+    // Turned conical brass plumb-bob weight
+    const bobGrad = ctx.createLinearGradient(-7, wireLen - 14, 7, wireLen - 14);
+    bobGrad.addColorStop(0, CFG.COLORS.brassDark);
+    bobGrad.addColorStop(0.45, CFG.COLORS.brassBright);
+    bobGrad.addColorStop(1, CFG.COLORS.brassDark);
+    ctx.fillStyle = bobGrad;
+    ctx.strokeStyle = "#16242f";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, wireLen + 2);
+    ctx.lineTo(-7.5, wireLen - 13);
+    ctx.lineTo(-4, wireLen - 20);
+    ctx.lineTo(4, wireLen - 20);
+    ctx.lineTo(7.5, wireLen - 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle specular glint on the plumb-bob
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.beginPath();
+    ctx.ellipse(-2, wireLen - 13, 1.5, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // --- 5. Central pivot bearing hub ---
+    ctx.fillStyle = "#172936";
+    ctx.strokeStyle = CFG.COLORS.brassBright;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = CFG.COLORS.brass;
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Machined screw slot
+    ctx.strokeStyle = "#11202c";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(pivotX - 3.2, pivotY - 2);
+    ctx.lineTo(pivotX + 3.2, pivotY + 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function drawVessel(ctx, layout, vessel, session) {
     const x = layout.width * layout.vesselXRatio;
     const wave = ENT.sampleWave(x, session.worldX, session.time, session.waveAmp, session.waveSpeed);
@@ -1213,9 +1473,9 @@ window.FjordRenderer = (function () {
       drawHazard(ctx, hazards[i], layout, session);
     }
 
-    // Central floating glacier-floe platform & survey rig resting on top
+    // Central floating glacier-floe platform & detailed inclinometer rig resting on top
     drawGlacierFloePlatform(ctx, layout, vessel, session, palette);
-    drawVessel(ctx, layout, vessel, session);
+    drawInclinometerRig(ctx, layout, vessel, session);
 
     // Animated glacial water foreground
     drawWater(ctx, width, height, waterY, session, palette);
