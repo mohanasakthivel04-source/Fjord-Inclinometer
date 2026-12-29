@@ -3,6 +3,53 @@ window.FjordRenderer = (function () {
   const CFG = window.FJORD_CONFIG;
   const ENT = window.FjordEntities;
 
+  function getLayout(width, height, isTouch) {
+    const isPortrait = height > width;
+    const isMobile = width <= 640;
+    const isShort = height <= 520;
+
+    // Unified scale factor anchored to a 1280x720 desktop reference
+    const scaleW = width / 1280;
+    const scaleH = height / 720;
+    const rawScale = isPortrait
+      ? Math.min(scaleW * 1.65, scaleH * 0.92)
+      : Math.min(scaleW * 1.15, scaleH * 1.05);
+    const entityScale = Math.max(0.62, Math.min(1.18, rawScale));
+
+    // Keep vessel sightlines balanced on narrow portrait vs wide desktop
+    const vesselXRatio = isMobile && isPortrait ? 0.28 : isPortrait ? 0.29 : 0.30;
+
+    // Keep waterline comfortably above the inclinometer dial and touch controls
+    const waterRatio = isShort ? 0.60 : isMobile && isPortrait ? 0.60 : isPortrait ? 0.63 : CFG.WATER_RATIO;
+
+    // Dial sizing & safe vertical clearance above bottom touch controls
+    const maxDialByWidth = width * (isMobile ? 0.25 : 0.19);
+    const maxDialByHeight = height * (isShort ? 0.20 : 0.155);
+    const dialRadius = Math.max(52, Math.min(98, maxDialByWidth, maxDialByHeight));
+
+    const touchClearance = isTouch
+      ? (isShort ? 18 : isMobile ? 74 : 26)
+      : 18;
+    const dialBottomOffset = Math.max(touchClearance + 14, dialRadius * 0.28 + touchClearance * 0.6);
+
+    const windY = isMobile && isPortrait ? Math.max(108, height * 0.19) : isShort ? Math.max(66, height * 0.19) : height * 0.22;
+
+    return {
+      width: width,
+      height: height,
+      isPortrait: isPortrait,
+      isMobile: isMobile,
+      isShort: isShort,
+      entityScale: entityScale,
+      vesselXRatio: vesselXRatio,
+      waterRatio: waterRatio,
+      waterY: height * waterRatio,
+      dialRadius: dialRadius,
+      dialBottomOffset: dialBottomOffset,
+      windY: windY
+    };
+  }
+
   function drawSky(ctx, w, h, waterY, palette, time) {
     const skyGrad = ctx.createLinearGradient(0, 0, 0, waterY);
     skyGrad.addColorStop(0, palette.skyTop);
@@ -164,15 +211,16 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
-  function drawBeacon(ctx, beacon, waterY, session) {
+  function drawBeacon(ctx, beacon, layout, session) {
     const screenX = beacon.x;
     const wave = ENT.sampleWave(screenX, session.worldX, session.time, session.waveAmp, session.waveSpeed);
-    const y = waterY + wave.offsetY;
+    const y = layout.waterY + wave.offsetY;
     const bobAngle = (wave.slopeDeg * 0.45 * Math.PI) / 180;
 
     ctx.save();
     ctx.translate(screenX, y);
     ctx.rotate(bobAngle);
+    ctx.scale(layout.entityScale, layout.entityScale);
 
     const activeColor = beacon.scored
       ? CFG.COLORS.tealBright
@@ -245,9 +293,9 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
-  function drawHazard(ctx, hazard, waterY, session) {
+  function drawHazard(ctx, hazard, layout, session) {
     const wave = ENT.sampleWave(hazard.x, session.worldX, session.time, session.waveAmp, session.waveSpeed);
-    const y = waterY + wave.offsetY;
+    const y = layout.waterY + wave.offsetY;
     const rad = (wave.slopeDeg * 0.6 * Math.PI) / 180;
     const hw = hazard.width * 0.5;
     const hh = hazard.height;
@@ -255,6 +303,7 @@ window.FjordRenderer = (function () {
     ctx.save();
     ctx.translate(hazard.x, y);
     ctx.rotate(rad);
+    ctx.scale(layout.entityScale, layout.entityScale);
 
     // Submerged ice keel tint
     ctx.fillStyle = "rgba(42, 128, 146, 0.45)";
@@ -293,14 +342,15 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
-  function drawVessel(ctx, w, waterY, vessel, session) {
-    const x = w * vessel.screenXRatio;
+  function drawVessel(ctx, layout, vessel, session) {
+    const x = layout.width * layout.vesselXRatio;
     const wave = ENT.sampleWave(x, session.worldX, session.time, session.waveAmp, session.waveSpeed);
-    const y = waterY + wave.offsetY + vessel.bobY;
+    const y = layout.waterY + wave.offsetY + vessel.bobY;
 
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate((vessel.tiltDeg * Math.PI) / 180);
+    ctx.scale(layout.entityScale, layout.entityScale);
 
     // Invulnerability blink after ice impact
     if (vessel.invulnTimer > 0 && Math.floor(vessel.invulnTimer * 16) % 2 === 0) {
@@ -429,10 +479,10 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
-  function drawInclinometerDial(ctx, w, h, vessel, session) {
-    const radius = Math.max(66, Math.min(96, Math.min(w, h) * 0.145));
-    const cx = w * 0.5;
-    const cy = h - Math.max(28, radius * 0.28);
+  function drawInclinometerDial(ctx, layout, vessel, session) {
+    const radius = layout.dialRadius;
+    const cx = layout.width * 0.5;
+    const cy = layout.height - layout.dialBottomOffset;
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -545,28 +595,32 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
-  function drawWindIndicator(ctx, w, h, session) {
-    const cx = w - 26;
-    const cy = h * 0.24;
+  function drawWindIndicator(ctx, layout, session) {
+    const cx = layout.width - (layout.isMobile ? 12 : 24);
+    const cy = layout.windY;
     const strength = Math.max(-1, Math.min(1, session.windForce / 24));
     if (Math.abs(strength) < 0.08) return;
+
+    const boxW = layout.isMobile ? 96 : 108;
+    const boxH = layout.isMobile ? 32 : 36;
+    const barHalf = layout.isMobile ? 34 : 42;
 
     ctx.save();
     ctx.fillStyle = "rgba(9, 21, 30, 0.72)";
     ctx.strokeStyle = "rgba(212, 171, 98, 0.42)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(cx - 108, cy - 18, 108, 36, 8);
+    ctx.roundRect(cx - boxW, cy - boxH * 0.5, boxW, boxH, 8);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = CFG.COLORS.brass;
     ctx.font = "600 9px Consolas, monospace";
     ctx.textAlign = "left";
-    ctx.fillText("GUST", cx - 98, cy - 4);
+    ctx.fillText("GUST", cx - boxW + 10, cy - 3);
 
-    const barMid = cx - 54;
-    const barLen = strength * 42;
+    const barMid = cx - boxW * 0.5;
+    const barLen = strength * barHalf;
     ctx.strokeStyle = Math.abs(strength) > 0.6 ? CFG.COLORS.danger : CFG.COLORS.tealBright;
     ctx.lineWidth = 4;
     ctx.lineCap = "round";
@@ -607,9 +661,11 @@ window.FjordRenderer = (function () {
     }
   }
 
-  function render(ctx, width, height, session, vessel, beacons, hazards, atmosphere, sprays) {
+  function render(ctx, layout, session, vessel, beacons, hazards, atmosphere, sprays) {
+    const width = layout.width;
+    const height = layout.height;
+    const waterY = layout.waterY;
     const palette = CFG.SECTORS[(session.sector - 1) % CFG.SECTORS.length];
-    const waterY = height * CFG.WATER_RATIO;
 
     ctx.save();
 
@@ -639,16 +695,16 @@ window.FjordRenderer = (function () {
 
     // Beacons behind/along waterline
     for (let i = 0; i < beacons.length; i++) {
-      drawBeacon(ctx, beacons[i], waterY, session);
+      drawBeacon(ctx, beacons[i], layout, session);
     }
 
     // Hazards
     for (let i = 0; i < hazards.length; i++) {
-      drawHazard(ctx, hazards[i], waterY, session);
+      drawHazard(ctx, hazards[i], layout, session);
     }
 
     // Vessel
-    drawVessel(ctx, width, waterY, vessel, session);
+    drawVessel(ctx, layout, vessel, session);
 
     // Animated glacial water foreground
     drawWater(ctx, width, height, waterY, session, palette);
@@ -658,8 +714,8 @@ window.FjordRenderer = (function () {
 
     // Live inclinometer dial & wind indicator during gameplay/paused
     if (session.mode === "playing" || session.mode === "paused") {
-      drawInclinometerDial(ctx, width, height, vessel, session);
-      drawWindIndicator(ctx, width, height, session);
+      drawInclinometerDial(ctx, layout, vessel, session);
+      drawWindIndicator(ctx, layout, session);
       drawPopupsAndBanner(ctx, width, height, session, palette);
     }
 
@@ -673,5 +729,8 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
-  return { render: render };
+  return {
+    getLayout: getLayout,
+    render: render
+  };
 })();

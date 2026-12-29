@@ -11,6 +11,8 @@ window.FjordGame = function (canvas, ui) {
 
   let width = window.innerWidth;
   let height = window.innerHeight;
+  let isTouch = Boolean(ui.isTouch ? ui.isTouch() : false);
+  let layout = RENDERER.getLayout(width, height, isTouch);
   let rafId = null;
   let lastTimestamp = 0;
   let accumulator = 0;
@@ -24,8 +26,10 @@ window.FjordGame = function (canvas, ui) {
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = window.innerWidth;
-    height = window.innerHeight;
+    width = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    isTouch = Boolean(ui.isTouch ? ui.isTouch() : false);
+    layout = RENDERER.getLayout(width, height, isTouch);
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     canvas.style.width = `${width}px`;
@@ -141,8 +145,8 @@ window.FjordGame = function (canvas, ui) {
     session.windForce += (session.windTarget - session.windForce) * Math.min(1, dt * 1.4);
 
     // Vessel physics
-    const vesselX = width * vessel.screenXRatio;
-    const waterY = height * CFG.WATER_RATIO;
+    const vesselX = width * layout.vesselXRatio;
+    const waterY = layout.waterY;
     const wave = ENT.sampleWave(vesselX, session.worldX, session.time, session.waveAmp, session.waveSpeed);
 
     const steerInput =
@@ -278,14 +282,15 @@ window.FjordGame = function (canvas, ui) {
       if (b.x < -120) beacons.splice(i, 1);
     }
 
-    // Update & collide hazards
+    // Update & collide hazards (scaled with entity proportions)
+    const hitRadius = (34 + 0) * layout.entityScale;
     for (let i = hazards.length - 1; i >= 0; i--) {
       const hz = hazards[i];
       hz.x -= scrollSpeed * dt;
       if (
         !hz.hit &&
         vessel.invulnTimer <= 0 &&
-        Math.abs(hz.x - vesselX) < 34 + hz.width * 0.32
+        Math.abs(hz.x - vesselX) < hitRadius + hz.width * 0.32 * layout.entityScale
       ) {
         hz.hit = true;
         vessel.invulnTimer = 1.1;
@@ -312,7 +317,7 @@ window.FjordGame = function (canvas, ui) {
 
   function stepMenuAmbient(dt) {
     session.worldX += 46 * dt;
-    const wave = ENT.sampleWave(width * vessel.screenXRatio, session.worldX, session.time, 14, 1.25);
+    const wave = ENT.sampleWave(width * layout.vesselXRatio, session.worldX, session.time, 14, 1.25);
     vessel.tiltDeg = wave.slopeDeg * 0.85;
     vessel.bobY = Math.sin(session.time * 2.2) * 2;
   }
@@ -346,7 +351,7 @@ window.FjordGame = function (canvas, ui) {
       accumulator -= CFG.FIXED_DT;
     }
 
-    RENDERER.render(ctx, width, height, session, vessel, beacons, hazards, atmosphere, sprays);
+    RENDERER.render(ctx, layout, session, vessel, beacons, hazards, atmosphere, sprays);
     rafId = window.requestAnimationFrame(frame);
   }
 

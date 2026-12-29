@@ -34,7 +34,8 @@
   }
 
   function isTouchDevice() {
-    return "ontouchstart" in window || navigator.maxTouchPoints > 0;
+    const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    return coarse || "ontouchstart" in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 860;
   }
 
   function updateHud(session) {
@@ -85,7 +86,8 @@
 
   const game = window.FjordGame(canvas, {
     onHudUpdate: updateHud,
-    onModeChange: handleModeChange
+    onModeChange: handleModeChange,
+    isTouch: isTouchDevice
   });
 
   // Primary buttons
@@ -172,9 +174,20 @@
   bindTouchButton("btn-right", "right");
   bindTouchButton("btn-ballast", "ballast");
 
-  window.addEventListener("resize", function () {
+  function handleViewportChange() {
     game.resize();
+    const session = game.getSession();
+    const showTouch = isTouchDevice() && session.mode === "playing";
+    touchControls.classList.toggle("hidden", !showTouch);
+  }
+
+  window.addEventListener("resize", handleViewportChange);
+  window.addEventListener("orientationchange", function () {
+    window.setTimeout(handleViewportChange, 120);
   });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", handleViewportChange);
+  }
 
   handleModeChange("menu", game.getSession());
   game.startLoop();
