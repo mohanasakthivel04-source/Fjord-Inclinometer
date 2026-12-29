@@ -34,10 +34,14 @@
   const menuBestScore = document.getElementById("menu-best-score");
   const menuBestSector = document.getElementById("menu-best-sector");
   const goReason = document.getElementById("gameover-reason");
+  const goHeading = document.getElementById("gameover-heading");
   const goScore = document.getElementById("go-score");
+  const goStability = document.getElementById("go-stability");
+  const goTime = document.getElementById("go-time");
   const goSector = document.getElementById("go-sector");
   const goReadings = document.getElementById("go-readings");
   const goNewBest = document.getElementById("go-new-best");
+  const btnNextLevel = document.getElementById("btn-next-level");
   const muteIcon = document.getElementById("mute-icon");
 
   function padScore(val) {
@@ -211,11 +215,27 @@
     touchControls.classList.toggle("hidden", !showTouch);
 
     if (mode === "gameover") {
-      goReason.textContent = session.gameoverReason;
+      const isWin = session.missionStatus === "COMPLETE";
+      const maxSectors = (window.FJORD_CONFIG.LEVELS || []).length || 6;
+      const hasNext = isWin && session.sector < maxSectors;
+
+      goReason.textContent = isWin ? "MISSION COMPLETE" : session.gameoverReason;
+      goReason.classList.toggle("badge-danger", !isWin);
+      if (goHeading) {
+        goHeading.textContent = isWin ? "Route Cleared" : "Survey Interrupted";
+      }
       goScore.textContent = padScore(session.score);
+      if (goStability) {
+        goStability.textContent = `${Math.max(0, Math.min(100, Math.round(session.stabilityPct != null ? session.stabilityPct : 100)))}%`;
+      }
+      if (goTime) {
+        const secs = Math.max(0, Math.floor(session.time || 0));
+        goTime.textContent = `${padTwo(Math.floor(secs / 60))}:${padTwo(secs % 60)}`;
+      }
       goSector.textContent = padTwo(session.sector);
       goReadings.textContent = String(session.readings);
       goNewBest.classList.toggle("hidden", !session.newBest);
+      if (btnNextLevel) btnNextLevel.classList.toggle("hidden", !hasNext);
     }
 
     updateHud(session);
@@ -246,8 +266,14 @@
       overlayMenu.classList.remove("hidden");
     });
   }
+  if (btnNextLevel) {
+    btnNextLevel.addEventListener("click", function () {
+      const cur = game.getSession().sector || 1;
+      game.startNewGame(cur + 1);
+    });
+  }
   document.getElementById("btn-retry").addEventListener("click", function () {
-    game.startNewGame();
+    game.startNewGame(game.getSession().sector || 1);
   });
   document.getElementById("btn-restart-pause").addEventListener("click", function () {
     game.startNewGame();

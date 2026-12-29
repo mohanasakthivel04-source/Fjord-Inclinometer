@@ -587,10 +587,20 @@ window.FjordGame = function (canvas, ui) {
           session.missionProgress += 1;
           if (session.missionStatus === "ACTIVE" && session.missionProgress >= session.missionTarget) {
             session.missionStatus = "COMPLETE";
-            session.popups.push(
-              ENT.createPopup(vesselX, waterY + wave.offsetY - 116 * layout.entityScale, "OBJECTIVE COMPLETE!", CFG.COLORS.tealBright)
-            );
+            const maxSectors = (CFG.LEVELS || []).length || 6;
+            const unlockSector = Math.min(maxSectors, session.sector + 1);
+            if (unlockSector > session.bestSector || session.score > session.bestScore) {
+              session.newBest = session.score > session.bestScore;
+              session.bestScore = Math.max(session.bestScore, Math.floor(session.score));
+              session.bestSector = Math.max(session.bestSector, unlockSector);
+              STATE.saveBest(session.bestScore, session.bestSector);
+            }
+            session.mode = "gameover";
+            session.gameoverReason = "MISSION COMPLETE";
+            clearInputs();
             AUDIO.playSectorUp();
+            if (ui.onModeChange) ui.onModeChange("gameover", session);
+            return;
           }
           session.combo = Math.min(8, session.combo + 1);
           session.bestCombo = Math.max(session.bestCombo, session.combo);

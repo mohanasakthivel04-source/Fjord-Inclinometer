@@ -143,7 +143,7 @@
       </div>
     </section>
 
-    <!-- Game Over Overlay -->
+    <!-- Mission Complete / Failure Overlay -->
     <section id="overlay-gameover" class="overlay hidden" role="dialog" aria-labelledby="gameover-heading">
       <div class="overlay-card overlay-card-compact">
         <div class="badge badge-danger" id="gameover-reason">VESSEL CAPSIZED</div>
@@ -151,6 +151,10 @@
 
         <div class="menu-stats menu-stats-3">
           <div><span class="stat-label">SCORE</span><span id="go-score" class="stat-val">0000</span></div>
+          <div><span class="stat-label">STABILITY</span><span id="go-stability" class="stat-val">100%</span></div>
+          <div><span class="stat-label">TIME</span><span id="go-time" class="stat-val">00:00</span></div>
+        </div>
+        <div class="menu-stats">
           <div><span class="stat-label">SECTOR</span><span id="go-sector" class="stat-val">01</span></div>
           <div><span class="stat-label">READINGS</span><span id="go-readings" class="stat-val">0</span></div>
         </div>
@@ -158,7 +162,8 @@
         <p id="go-new-best" class="new-best hidden">NEW SURVEY RECORD</p>
 
         <div class="btn-row">
-          <button id="btn-retry" class="primary-btn" type="button">Retry Survey</button>
+          <button id="btn-next-level" class="primary-btn hidden" type="button">Next Level</button>
+          <button id="btn-retry" class="primary-btn" type="button">Retry Level</button>
           <button id="btn-menu-go" class="secondary-btn" type="button">Title</button>
         </div>
       </div>
