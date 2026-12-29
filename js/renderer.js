@@ -930,25 +930,39 @@ window.FjordRenderer = (function () {
     ctx.fill();
     ctx.stroke();
 
-    // Danger zones beyond ±34°
-    ctx.strokeStyle = "rgba(226, 100, 90, 0.78)";
+    // Balance zone arcs on the physical rig scale (-18° to +18° safe, ±30°+ danger)
     ctx.lineWidth = 5;
+    // Danger zones
+    ctx.strokeStyle = "rgba(226, 100, 90, 0.82)";
     ctx.beginPath();
     ctx.arc(pivotX, pivotY, scaleR + 3, tiltToScaleAngle(-45), tiltToScaleAngle(-CFG.DANGER_TILT_DEG));
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(pivotX, pivotY, scaleR + 3, tiltToScaleAngle(CFG.DANGER_TILT_DEG), tiltToScaleAngle(45));
     ctx.stroke();
+    // Caution zones
+    ctx.strokeStyle = "rgba(242, 184, 87, 0.68)";
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, scaleR + 3, tiltToScaleAngle(-CFG.DANGER_TILT_DEG), tiltToScaleAngle(-CFG.SAFE_TILT_DEG));
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, scaleR + 3, tiltToScaleAngle(CFG.SAFE_TILT_DEG), tiltToScaleAngle(CFG.DANGER_TILT_DEG));
+    ctx.stroke();
+    // Safe zone (-18° to +18°)
+    ctx.strokeStyle = "rgba(63, 184, 168, 0.80)";
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, scaleR + 3, tiltToScaleAngle(-CFG.SAFE_TILT_DEG), tiltToScaleAngle(CFG.SAFE_TILT_DEG));
+    ctx.stroke();
 
-    // Green target calibration band on the physical rig scale
+    // Outer target calibration bracket for upcoming beacon
     const bandStart = Math.max(-45, session.targetTilt - session.targetBand);
     const bandEnd = Math.min(45, session.targetTilt + session.targetBand);
     ctx.strokeStyle = vessel.inTargetBand
-      ? "rgba(126, 224, 198, 0.92)"
-      : "rgba(63, 184, 168, 0.52)";
-    ctx.lineWidth = 6.5;
+      ? "rgba(126, 224, 198, 0.95)"
+      : "rgba(242, 207, 141, 0.65)";
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.arc(pivotX, pivotY, scaleR + 3, tiltToScaleAngle(bandStart), tiltToScaleAngle(bandEnd));
+    ctx.arc(pivotX, pivotY, scaleR + 8.5, tiltToScaleAngle(bandStart), tiltToScaleAngle(bandEnd));
     ctx.stroke();
 
     // Fine & major angle tick markings + degree numerals
@@ -1251,22 +1265,32 @@ window.FjordRenderer = (function () {
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Outer slate backing arc
-    ctx.fillStyle = "rgba(9, 21, 30, 0.84)";
-    ctx.strokeStyle = CFG.COLORS.brass;
-    ctx.lineWidth = 3;
+    // Balance status calculation (-18° to +18° SAFE, ±18°–±30° CAUTION, ±30°+ DANGER)
+    const absTilt = Math.abs(vessel.tiltDeg);
+    const isSafe = absTilt <= CFG.SAFE_TILT_DEG;
+    const isDanger = absTilt >= CFG.DANGER_TILT_DEG;
+    const dangerPulse = isDanger ? 0.72 + 0.28 * Math.sin(session.time * 12) : 1;
+
+    // Outer slate backing arc with status-reactive border glow
+    ctx.fillStyle = "rgba(9, 21, 30, 0.88)";
+    ctx.strokeStyle = isDanger
+      ? `rgba(226, 100, 90, ${dangerPulse})`
+      : isSafe
+        ? CFG.COLORS.brass
+        : CFG.COLORS.amber;
+    ctx.lineWidth = isDanger ? 3.6 : 3;
     ctx.beginPath();
-    ctx.arc(0, 0, radius + 12, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.arc(0, 0, radius + 14, Math.PI * 1.08, Math.PI * 1.92);
     ctx.lineTo(0, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
     // Inner bevel ring
-    ctx.strokeStyle = "rgba(242, 207, 141, 0.26)";
+    ctx.strokeStyle = "rgba(242, 207, 141, 0.22)";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(0, 0, radius - 6, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.arc(0, 0, radius - 8, Math.PI * 1.12, Math.PI * 1.88);
     ctx.stroke();
 
     // Map [-45°, +45°] -> angle around top (-PI/2)
@@ -1276,9 +1300,9 @@ window.FjordRenderer = (function () {
       return -Math.PI / 2 + (deg / maxAngle) * (spanRad * 0.5);
     }
 
-    // Danger zones on outer rim
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = "rgba(226, 100, 90, 0.75)";
+    // 1. DANGER zones (-45° to -30° and +30° to +45°)
+    ctx.lineWidth = 8.5;
+    ctx.strokeStyle = `rgba(226, 100, 90, ${isDanger ? 0.96 : 0.62})`;
     ctx.beginPath();
     ctx.arc(0, 0, radius - 1, degToArc(-maxAngle), degToArc(-CFG.DANGER_TILT_DEG));
     ctx.stroke();
@@ -1286,24 +1310,43 @@ window.FjordRenderer = (function () {
     ctx.arc(0, 0, radius - 1, degToArc(CFG.DANGER_TILT_DEG), degToArc(maxAngle));
     ctx.stroke();
 
-    // Target green calibration band
-    const bandStart = Math.max(-maxAngle, session.targetTilt - session.targetBand);
-    const bandEnd = Math.min(maxAngle, session.targetTilt + session.targetBand);
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = vessel.inTargetBand
-      ? "rgba(126, 224, 198, 0.92)"
-      : "rgba(63, 184, 168, 0.52)";
+    // 2. CAUTION zones (-30° to -18° and +18° to +30°)
+    ctx.strokeStyle = !isSafe && !isDanger
+      ? "rgba(242, 184, 87, 0.90)"
+      : "rgba(242, 184, 87, 0.45)";
     ctx.beginPath();
-    ctx.arc(0, 0, radius - 1, degToArc(bandStart), degToArc(bandEnd));
+    ctx.arc(0, 0, radius - 1, degToArc(-CFG.DANGER_TILT_DEG), degToArc(-CFG.SAFE_TILT_DEG));
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 1, degToArc(CFG.SAFE_TILT_DEG), degToArc(CFG.DANGER_TILT_DEG));
     ctx.stroke();
 
-    // Degree tick marks
+    // 3. SAFE zone (-18° to +18°)
+    ctx.strokeStyle = isSafe
+      ? "rgba(63, 206, 180, 0.92)"
+      : "rgba(63, 184, 168, 0.48)";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius - 1, degToArc(-CFG.SAFE_TILT_DEG), degToArc(CFG.SAFE_TILT_DEG));
+    ctx.stroke();
+
+    // Outer bracket showing upcoming beacon target calibration band
+    const bandStart = Math.max(-maxAngle, session.targetTilt - session.targetBand);
+    const bandEnd = Math.min(maxAngle, session.targetTilt + session.targetBand);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = vessel.inTargetBand
+      ? "rgba(126, 224, 198, 0.95)"
+      : "rgba(242, 207, 141, 0.72)";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius + 7.5, degToArc(bandStart), degToArc(bandEnd));
+    ctx.stroke();
+
+    // Degree tick marks (-18° and +18° safe boundaries highlighted)
     for (let deg = -45; deg <= 45; deg += 5) {
       const a = degToArc(deg);
       const isMajor = deg % 15 === 0;
       const inner = isMajor ? radius - 20 : radius - 13;
       const outer = radius - 6;
-      ctx.strokeStyle = isMajor ? CFG.COLORS.ivory : "rgba(239, 244, 246, 0.45)";
+      ctx.strokeStyle = isMajor ? CFG.COLORS.ivory : "rgba(239, 244, 246, 0.42)";
       ctx.lineWidth = isMajor ? 2 : 1;
       ctx.beginPath();
       ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
@@ -1311,18 +1354,28 @@ window.FjordRenderer = (function () {
       ctx.stroke();
     }
 
+    // Crisp boundary ticks at -18° and +18°
+    const safeTicks = [-CFG.SAFE_TILT_DEG, CFG.SAFE_TILT_DEG];
+    ctx.strokeStyle = CFG.COLORS.tealBright;
+    ctx.lineWidth = 2.2;
+    for (let i = 0; i < safeTicks.length; i++) {
+      const a = degToArc(safeTicks[i]);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (radius - 19), Math.sin(a) * (radius - 19));
+      ctx.lineTo(Math.cos(a) * (radius + 4), Math.sin(a) * (radius + 4));
+      ctx.stroke();
+    }
+
     // Needle pointing to current vessel tilt
     const needleAngle = degToArc(vessel.tiltDeg);
-    const absTilt = Math.abs(vessel.tiltDeg);
-    const needleColor =
-      absTilt >= CFG.DANGER_TILT_DEG
-        ? CFG.COLORS.danger
-        : vessel.inTargetBand
-          ? CFG.COLORS.tealBright
-          : CFG.COLORS.brassBright;
+    const needleColor = isDanger
+      ? CFG.COLORS.danger
+      : isSafe
+        ? CFG.COLORS.tealBright
+        : CFG.COLORS.amber;
 
     ctx.strokeStyle = needleColor;
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3.4;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -1342,19 +1395,40 @@ window.FjordRenderer = (function () {
     // Live numeric tilt readout
     const sign = vessel.tiltDeg >= 0 ? "+" : "";
     ctx.fillStyle = needleColor;
-    ctx.font = "700 15px Consolas, monospace";
+    ctx.font = "700 16px Consolas, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(`${sign}${vessel.tiltDeg.toFixed(1)}°`, 0, -radius * 0.44);
+    ctx.fillText(`${sign}${vessel.tiltDeg.toFixed(1)}°`, 0, -radius * 0.48);
 
-    // Label below readout
-    ctx.fillStyle = CFG.COLORS.brass;
-    ctx.font = "600 9px Consolas, monospace";
-    ctx.fillText(
-      vessel.inTargetBand ? "LOCKED" : `TARGET ${session.targetTilt >= 0 ? "+" : ""}${session.targetTilt.toFixed(0)}°`,
-      0,
-      -radius * 0.25
-    );
+    // Status pill badge (SAFE / CAUTION / DANGER)
+    const statusText = isDanger
+      ? "DANGER"
+      : isSafe
+        ? (vessel.inTargetBand ? "SAFE · LOCK" : "SAFE")
+        : "CAUTION";
+    const pillBg = isDanger
+      ? `rgba(226, 100, 90, ${0.28 * dangerPulse})`
+      : isSafe
+        ? "rgba(63, 184, 168, 0.22)"
+        : "rgba(242, 184, 87, 0.22)";
+    const pillBorder = isDanger
+      ? CFG.COLORS.danger
+      : isSafe
+        ? CFG.COLORS.tealBright
+        : CFG.COLORS.amber;
+
+    ctx.fillStyle = pillBg;
+    ctx.strokeStyle = pillBorder;
+    ctx.lineWidth = 1;
+    const pw = statusText.length > 7 ? 78 : 58;
+    ctx.beginPath();
+    ctx.roundRect(-pw * 0.5, -radius * 0.30 - 8, pw, 16, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = pillBorder;
+    ctx.font = "700 9px Consolas, monospace";
+    ctx.fillText(statusText, 0, -radius * 0.30);
 
     ctx.restore();
   }

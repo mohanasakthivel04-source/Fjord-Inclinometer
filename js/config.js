@@ -6,10 +6,10 @@ window.FJORD_CONFIG = {
   FIXED_DT: 1 / 60,
   MAX_DT: 0.05,
 
-  // Vessel tilt limits (degrees)
+  // Vessel / floe tilt limits (degrees)
   MAX_TILT_DEG: 45,
-  SAFE_TILT_DEG: 26,
-  DANGER_TILT_DEG: 34,
+  SAFE_TILT_DEG: 18,        // -18° to +18° safe balance zone
+  DANGER_TILT_DEG: 30,      // beyond ±30° = dangerous balance condition
   CAPSIZE_TILT_DEG: 44.5,
 
   // Vessel control & damping
