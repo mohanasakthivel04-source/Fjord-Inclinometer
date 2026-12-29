@@ -1737,6 +1737,39 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
+  function drawHazardWarning(ctx, layout, session) {
+    const threat = session.nearestThreat;
+    if (!threat) return;
+    const isClose = threat.dist < layout.width * 0.28;
+    const pulse = 0.65 + 0.35 * Math.sin(session.time * (isClose ? 14 : 8));
+    const cx = layout.width - (layout.isMobile ? 12 : 24);
+    const cy = layout.windY + (layout.isMobile ? 84 : 96);
+    const boxW = layout.isMobile ? 126 : 142;
+    const boxH = 30;
+    const label = threat.kind === "iceberg" ? "ICEBERG AHEAD" : "ICE FLOE AHEAD";
+    const meters = Math.max(5, Math.round(threat.dist * 0.12));
+
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = isClose ? "rgba(62, 18, 18, 0.86)" : "rgba(48, 34, 14, 0.82)";
+    ctx.strokeStyle = isClose ? CFG.COLORS.danger : CFG.COLORS.amber;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(cx - boxW, cy - boxH * 0.5, boxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isClose ? "#ffb4ad" : CFG.COLORS.brassBright;
+    ctx.font = "700 9px Consolas, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`▲ ${label}`, cx - boxW + 9, cy - 4);
+    ctx.fillStyle = CFG.COLORS.ivory;
+    ctx.font = "700 9px Consolas, monospace";
+    ctx.fillText(`${meters}m`, cx - boxW + 9, cy + 7);
+    ctx.restore();
+  }
+
   function drawWindIndicator(ctx, layout, session) {
     const cx = layout.width - (layout.isMobile ? 12 : 24);
     const cy = layout.windY;
@@ -1866,11 +1899,12 @@ window.FjordRenderer = (function () {
     // Atmosphere (animated snowfall) & sprays
     drawParticles(ctx, atmosphere, sprays, width, height);
 
-    // Live inclinometer dial, wind indicator & route grade indicator during gameplay/paused
+    // Live inclinometer dial, wind, route & approaching obstacle warning during gameplay/paused
     if (session.mode === "playing" || session.mode === "paused") {
       drawInclinometerDial(ctx, layout, vessel, session);
       drawWindIndicator(ctx, layout, session);
       drawRouteIndicator(ctx, layout, session);
+      drawHazardWarning(ctx, layout, session);
       drawPopupsAndBanner(ctx, width, height, session, palette);
     }
 

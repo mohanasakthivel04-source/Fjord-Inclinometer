@@ -468,10 +468,10 @@ window.FjordGame = function (canvas, ui) {
       session.nextBeaconDist = Math.max(330, 470 - (session.sector - 1) * 14) + Math.random() * 110;
     }
 
-    // Spawn glacial ice floe hazards (introduced gently from sector 1 onward)
+    // Spawn glacial ice floe & iceberg obstacles
     session.nextHazardDist -= scrollSpeed * dt;
     if (session.nextHazardDist <= 0) {
-      hazards.push(ENT.createHazard(width + 120));
+      hazards.push(ENT.createHazard(width + 120, session.sector));
       session.nextHazardDist = Math.max(360, 620 - (session.sector - 1) * 28) + Math.random() * 210;
     }
 
@@ -536,11 +536,21 @@ window.FjordGame = function (canvas, ui) {
       if (b.x < -120) beacons.splice(i, 1);
     }
 
-    // Update & collide hazards (scaled with glacier-floe platform width)
+    // Update & collide moving ice obstacles + detect nearest approaching hazard
     const hitRadius = 92 * layout.entityScale;
+    let nearestThreat = null;
     for (let i = hazards.length - 1; i >= 0; i--) {
       const hz = hazards[i];
-      hz.x -= scrollSpeed * dt;
+      const surge = Math.sin(session.time * hz.surgeSpeed + hz.phase) * hz.surgeAmp * dt;
+      hz.x -= (scrollSpeed * dt) - surge;
+
+      const distAhead = hz.x - vesselX;
+      if (!hz.hit && distAhead > 20 && distAhead < width * 0.62) {
+        if (!nearestThreat || distAhead < nearestThreat.dist) {
+          nearestThreat = { kind: hz.kind, dist: distAhead };
+        }
+      }
+
       if (
         !hz.hit &&
         vessel.invulnTimer <= 0 &&
@@ -548,30 +558,38 @@ window.FjordGame = function (canvas, ui) {
       ) {
         hz.hit = true;
         vessel.invulnTimer = 1.1;
-        session.hull = Math.max(0, session.hull - CFG.HAZARD_DAMAGE);
+        const dmg = hz.damage || CFG.HAZARD_DAMAGE;
+        session.hull = Math.max(0, session.hull - dmg);
         session.combo = 1;
-        vessel.angularVel += (Math.random() > 0.5 ? 1 : -1) * 44;
+        const kick = hz.kind === "iceberg" ? 56 : 42;
+        vessel.angularVel += (Math.random() > 0.5 ? 1 : -1) * kick;
         // Ice impact rattles cargo slightly outward
         for (let ci = 0; ci < cargo.length; ci++) {
           const push = (cargo[ci].pos >= 0 ? 1 : -1) * 0.08;
           cargo[ci].pos = Math.max(-0.84, Math.min(0.84, cargo[ci].pos + push));
         }
-        session.screenShake = 8;
+        session.screenShake = hz.kind === "iceberg" ? 11 : 8;
         session.flashColor = CFG.COLORS.danger;
         session.flashAlpha = 0.22;
         session.popups.push(
-          ENT.createPopup(vesselX, waterY + wave.offsetY - 76, "ICE STRIKE", CFG.COLORS.danger)
+          ENT.createPopup(
+            vesselX,
+            waterY + wave.offsetY - 76,
+            hz.kind === "iceberg" ? "ICEBERG HIT" : "ICE STRIKE",
+            CFG.COLORS.danger
+          )
         );
-        spawnSprayBurst(hz.x, waterY + wave.offsetY, 16, "#dff4fb", 1.15);
+        spawnSprayBurst(hz.x, waterY + wave.offsetY, hz.kind === "iceberg" ? 22 : 16, "#dff4fb", 1.15);
         AUDIO.playHit();
 
         if (session.hull <= 0) {
-          triggerGameOver("HULL BREACHED BY ICE");
+          triggerGameOver(hz.kind === "iceberg" ? "STRUCK ICEBERG" : "HULL BREACHED BY ICE");
           return;
         }
       }
       if (hz.x < -120) hazards.splice(i, 1);
     }
+    session.nearestThreat = nearestThreat;
   }
 
   function stepMenuAmbient(dt) {

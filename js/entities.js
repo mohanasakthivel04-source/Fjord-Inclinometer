@@ -72,13 +72,19 @@ window.FjordEntities = (function () {
     };
   }
 
-  function createHazard(x) {
+  function createHazard(x, sector) {
+    const isIceberg = Math.random() < Math.min(0.55, 0.25 + (sector - 1) * 0.08);
     return {
       x: x,
-      width: 34 + Math.random() * 24,
-      height: 18 + Math.random() * 14,
+      kind: isIceberg ? "iceberg" : "floe",
+      width: isIceberg ? 48 + Math.random() * 24 : 34 + Math.random() * 22,
+      height: isIceberg ? 38 + Math.random() * 18 : 18 + Math.random() * 12,
+      damage: isIceberg ? 26 : 18,
       hit: false,
-      seed: Math.random() * 100
+      seed: Math.random() * 100,
+      surgeSpeed: 1.4 + Math.random() * 1.4,
+      surgeAmp: isIceberg ? 10 : 18,
+      phase: Math.random() * Math.PI * 2
     };
   }
 
