@@ -247,9 +247,22 @@
     isTouch: isTouchDevice
   });
 
+  // Smooth title-screen exit transition into gameplay
+  function launchWithTransition(startSector) {
+    if (!overlayMenu.classList.contains("hidden")) {
+      overlayMenu.classList.add("overlay-exit");
+      window.setTimeout(function () {
+        overlayMenu.classList.remove("overlay-exit");
+        game.startNewGame(startSector);
+      }, 280);
+    } else {
+      game.startNewGame(startSector);
+    }
+  }
+
   // Primary buttons
   document.getElementById("btn-start").addEventListener("click", function () {
-    game.startNewGame(1);
+    launchWithTransition(1);
   });
   const btnLevels = document.getElementById("btn-levels");
   if (btnLevels && overlayLevels) {
@@ -467,6 +480,35 @@
   });
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", handleViewportChange);
+  }
+
+  // Simulated instrument calibration loading sequence on the live Arctic title screen
+  const menuLoader = document.getElementById("menu-loader");
+  const loaderFill = document.getElementById("loader-fill");
+  const loaderLabel = document.getElementById("loader-label");
+  const menuActions = document.getElementById("menu-actions");
+
+  if (menuLoader && loaderFill && loaderLabel && menuActions) {
+    let pct = 0;
+    const stages = [
+      "CALIBRATING INCLINOMETER…",
+      "SYNCING FJORD CHARTS…",
+      "PRIMING BALLAST RAILS…",
+      "INSTRUMENTS READY"
+    ];
+    const timer = window.setInterval(function () {
+      pct = Math.min(100, pct + 10 + Math.floor(Math.random() * 14));
+      loaderFill.style.width = `${pct}%`;
+      const idx = pct >= 100 ? 3 : pct >= 65 ? 2 : pct >= 35 ? 1 : 0;
+      loaderLabel.textContent = `${stages[idx]} ${pct}%`;
+      if (pct >= 100) {
+        window.clearInterval(timer);
+        window.setTimeout(function () {
+          menuLoader.classList.add("hidden");
+          menuActions.classList.remove("hidden");
+        }, 200);
+      }
+    }, 85);
   }
 
   handleModeChange("menu", game.getSession());

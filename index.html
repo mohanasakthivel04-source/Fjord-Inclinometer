@@ -112,8 +112,13 @@
           <div><span class="stat-label">MAX SECTOR</span><span id="menu-best-sector" class="stat-val">01</span></div>
         </div>
 
-        <div class="btn-row">
-          <button id="btn-start" class="primary-btn" type="button">Launch Survey</button>
+        <div id="menu-loader" class="menu-loader" aria-live="polite">
+          <div class="loader-track"><div id="loader-fill" class="loader-fill"></div></div>
+          <span id="loader-label" class="loader-label">CALIBRATING INSTRUMENTS… 0%</span>
+        </div>
+
+        <div id="menu-actions" class="btn-row hidden">
+          <button id="btn-start" class="primary-btn" type="button">Start Game</button>
           <button id="btn-levels" class="secondary-btn" type="button">Select Route</button>
         </div>
       </div>
