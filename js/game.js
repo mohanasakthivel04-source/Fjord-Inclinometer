@@ -186,9 +186,42 @@ window.FjordGame = function (canvas, ui) {
     session.worldX += scrollSpeed * dt;
     session.score += dt * 8 * session.combo;
 
+    // --- Winding fjord route profile & smooth gradual difficulty ramp ---
+    const difficulty = Math.min(1, (session.sector - 1) * 0.16);
+    const smoothDiff = difficulty * difficulty * (3 - 2 * difficulty); // smoothstep
+
+    // Advance along winding fjord bends
+    session.routePhase += dt * (0.28 + smoothDiff * 0.24);
+    const bendWave =
+      Math.sin(session.routePhase) * 0.68 +
+      Math.sin(session.routePhase * 2.17 + 0.9) * 0.32;
+
+    // Gradual narrowing of the fjord gorge walls (oscillates through narrows and openings)
+    const targetNarrow = Math.max(
+      0,
+      Math.min(1, 0.15 + smoothDiff * 0.62 + Math.sin(session.routePhase * 0.65) * 0.25)
+    );
+    session.routeNarrow += (targetNarrow - session.routeNarrow) * Math.min(1, dt * 0.9);
+
+    // Steep winding platform angle bias that ramps gently with sector
+    const maxRouteBank = 4.5 + smoothDiff * 8.5; // up to ±13° in deep gorges
+    const targetBank = bendWave * maxRouteBank;
+    session.routeBankDeg += (targetBank - session.routeBankDeg) * Math.min(1, dt * 1.6);
+
+    // Human-readable route segment label
+    if (session.routeNarrow > 0.68 && Math.abs(session.routeBankDeg) > 6) {
+      session.routeLabel = "STEEP GORGE";
+    } else if (session.routeNarrow > 0.56) {
+      session.routeLabel = "WINDING NARROWS";
+    } else if (Math.abs(session.routeBankDeg) > 5) {
+      session.routeLabel = "STEEP BEND";
+    } else {
+      session.routeLabel = "OPEN SOUND";
+    }
+
     // Gradual wave energy scaling
-    session.waveAmp = Math.min(34, 17 + (session.sector - 1) * 2.4);
-    session.waveSpeed = Math.min(2.6, 1.5 + (session.sector - 1) * 0.14);
+    session.waveAmp = Math.min(34, 16 + smoothDiff * 16 + session.routeNarrow * 4);
+    session.waveSpeed = Math.min(2.6, 1.45 + smoothDiff * 0.85 + Math.abs(bendWave) * 0.2);
 
     // Shifting fjord wind gusts
     session.windTimer -= dt;
@@ -302,13 +335,16 @@ window.FjordGame = function (canvas, ui) {
     vessel.cargoNetMoment = cargoNetMoment;
 
     // --- Balance-driven equilibrium physics ---
-    // Center-of-mass equilibrium shifts continuously with ballast sled, cargo load, wave slope & wind
+    // Center-of-mass equilibrium shifts continuously with ballast sled, cargo load, winding route bank, wave slope & wind
     const ballastEqDeg = vessel.sledPos * CFG.MAX_SLED_EQ_DEG;
     const cargoEqDeg = cargoNetMoment * CFG.CARGO_EQ_FACTOR;
     const windEqDeg = session.windForce * 0.42;
     const eqTiltDeg = Math.max(
       -CFG.MAX_TILT_DEG,
-      Math.min(CFG.MAX_TILT_DEG, ballastEqDeg + cargoEqDeg + wave.slopeDeg * 0.92 + windEqDeg)
+      Math.min(
+        CFG.MAX_TILT_DEG,
+        ballastEqDeg + cargoEqDeg + session.routeBankDeg + wave.slopeDeg * 0.92 + windEqDeg
+      )
     );
     vessel.eqTiltDeg = eqTiltDeg;
 

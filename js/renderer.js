@@ -364,6 +364,56 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
+  function drawFjordGorgeWalls(ctx, w, waterY, session, palette) {
+    // Subtle dark steep canyon walls framing the outer viewport edges in narrow fjord routes
+    const narrow = Math.max(0, Math.min(1, session.routeNarrow || 0));
+    if (narrow < 0.12) return;
+
+    const wallW = Math.min(w * 0.16, 28 + narrow * Math.min(155, w * 0.12));
+    ctx.save();
+    ctx.globalAlpha = 0.24 + narrow * 0.34;
+    ctx.fillStyle = palette.nearShadow || "#0c1b26";
+
+    // Left canyon wall silhouette
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(wallW * 0.92, 0);
+    ctx.lineTo(wallW * 0.72, waterY * 0.28);
+    ctx.lineTo(wallW * 1.05, waterY * 0.56);
+    ctx.lineTo(wallW * 0.62, waterY * 0.84);
+    ctx.lineTo(wallW * 0.38, waterY + 12);
+    ctx.lineTo(0, waterY + 12);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right canyon wall silhouette
+    ctx.beginPath();
+    ctx.moveTo(w, 0);
+    ctx.lineTo(w - wallW * 0.88, 0);
+    ctx.lineTo(w - wallW * 0.68, waterY * 0.32);
+    ctx.lineTo(w - wallW * 1.02, waterY * 0.60);
+    ctx.lineTo(w - wallW * 0.58, waterY * 0.86);
+    ctx.lineTo(w - wallW * 0.34, waterY + 12);
+    ctx.lineTo(w, waterY + 12);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp faint snow rim along the canyon shoulders
+    ctx.strokeStyle = palette.snowShade || "#9dc0d2";
+    ctx.globalAlpha = narrow * 0.32;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(wallW * 0.92, 0);
+    ctx.lineTo(wallW * 0.72, waterY * 0.28);
+    ctx.lineTo(wallW * 1.05, waterY * 0.56);
+    ctx.moveTo(w - wallW * 0.88, 0);
+    ctx.lineTo(w - wallW * 0.68, waterY * 0.32);
+    ctx.lineTo(w - wallW * 1.02, waterY * 0.60);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function drawMist(ctx, w, waterY) {
     const mistGrad = ctx.createLinearGradient(0, waterY - 105, 0, waterY + 8);
     mistGrad.addColorStop(0, "rgba(218, 236, 244, 0)");
@@ -1644,6 +1694,37 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
+  function drawRouteIndicator(ctx, layout, session) {
+    const cx = layout.width - (layout.isMobile ? 12 : 24);
+    const cy = layout.windY + (layout.isMobile ? 42 : 48);
+    const boxW = layout.isMobile ? 112 : 126;
+    const boxH = layout.isMobile ? 32 : 34;
+    const bank = session.routeBankDeg || 0;
+    const label = session.routeLabel || "OPEN SOUND";
+    const isSteep = Math.abs(bank) > 5;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(9, 21, 30, 0.72)";
+    ctx.strokeStyle = isSteep ? "rgba(242, 184, 87, 0.58)" : "rgba(212, 171, 98, 0.34)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(cx - boxW, cy - boxH * 0.5, boxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isSteep ? CFG.COLORS.amber : CFG.COLORS.brass;
+    ctx.font = "700 8.5px Consolas, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, cx - boxW + 9, cy - 5);
+
+    const sign = bank >= 0 ? "+" : "";
+    ctx.fillStyle = CFG.COLORS.ivory;
+    ctx.font = "700 10px Consolas, monospace";
+    ctx.fillText(`GRADE ${sign}${bank.toFixed(1)}°`, cx - boxW + 9, cy + 7);
+    ctx.restore();
+  }
+
   function drawWindIndicator(ctx, layout, session) {
     const cx = layout.width - (layout.isMobile ? 12 : 24);
     const cy = layout.windY;
@@ -1745,6 +1826,7 @@ window.FjordRenderer = (function () {
       Math.min(86, height * 0.14), 0.0055,
       palette.nearCliff, palette.nearShadow, palette.snowCap, palette.snowShade, 0.28
     );
+    drawFjordGorgeWalls(ctx, width, waterY, session, palette);
     drawFloatingIceFormations(ctx, width, waterY, session.worldX, session.time, palette);
 
     // Beacons behind/along waterline
@@ -1772,10 +1854,11 @@ window.FjordRenderer = (function () {
     // Atmosphere (animated snowfall) & sprays
     drawParticles(ctx, atmosphere, sprays, width, height);
 
-    // Live inclinometer dial & wind indicator during gameplay/paused
+    // Live inclinometer dial, wind indicator & route grade indicator during gameplay/paused
     if (session.mode === "playing" || session.mode === "paused") {
       drawInclinometerDial(ctx, layout, vessel, session);
       drawWindIndicator(ctx, layout, session);
+      drawRouteIndicator(ctx, layout, session);
       drawPopupsAndBanner(ctx, width, height, session, palette);
     }
 

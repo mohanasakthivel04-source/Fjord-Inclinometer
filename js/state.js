@@ -57,12 +57,16 @@ window.FjordState = (function () {
       newBest: false,
       gameoverReason: "VESSEL CAPSIZED",
 
-      // Dynamic fjord environment
+      // Dynamic fjord environment & winding route progression
       windForce: 0,          // deg/s^2 external push
       windTarget: 0,
       windTimer: 3,
       waveAmp: 18,
       waveSpeed: 1.55,
+      routePhase: 0,         // advances through winding fjord bends
+      routeBankDeg: 0,       // smooth changing platform slope bias from the fjord bend
+      routeNarrow: 0,        // 0 = open sound, 1 = tight glacier gorge
+      routeLabel: "OPEN SOUND",
       targetTilt: 0,         // deg target calibration center
       targetBand: 11,        // +/- deg half-width of green band
       screenShake: 0,
