@@ -229,6 +229,38 @@ body {
   transform: translateY(0);
 }
 
+/* ---------- Desktop Control Hint Strip ---------- */
+.hud-controls-bar {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: max(16px, env(safe-area-inset-left));
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: rgba(9, 21, 30, 0.72);
+  border: 1px solid rgba(201, 166, 107, 0.32);
+  backdrop-filter: blur(6px);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--mist);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.hud-controls-bar kbd {
+  padding: 1px 5px;
+  font-size: 9.5px;
+  margin-right: 2px;
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  .hud-controls-bar {
+    display: none !important;
+  }
+}
+
 /* ---------- Touch Controls ---------- */
 .touch-controls {
   position: absolute;

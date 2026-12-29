@@ -40,6 +40,10 @@
       </div>
 
       <div class="hud-group hud-group-right">
+        <div class="hud-chip" id="hud-tilt-chip">
+          <span class="hud-label">TILT</span>
+          <span id="hud-tilt-val" class="hud-value">+0.0°</span>
+        </div>
         <div class="hud-chip hud-chip-stability" id="hud-stability-chip">
           <span class="hud-label">STABILITY</span>
           <span id="hud-stability-pct" class="hud-value">100%</span>
@@ -70,6 +74,15 @@
         </div>
       </div>
     </header>
+
+    <!-- Compact desktop control hint strip (visible during gameplay on non-touch screens) -->
+    <div id="hud-controls-bar" class="hud-controls-bar hidden" aria-hidden="true">
+      <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> Sled</span>
+      <span><kbd>Shift</kbd> Dash</span>
+      <span><kbd>Space</kbd> Dampener</span>
+      <span><kbd>P</kbd> Pause</span>
+      <span><kbd>M</kbd> Mute</span>
+    </div>
 
     <!-- Touch / mouse controls (shown on touch devices or optional during play) -->
     <div id="touch-controls" class="touch-controls hidden" aria-label="Touch steering controls">

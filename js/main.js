@@ -2,6 +2,7 @@
 (function () {
   const canvas = document.getElementById("game-canvas");
   const hudTop = document.getElementById("hud-top");
+  const hudControlsBar = document.getElementById("hud-controls-bar");
   const touchControls = document.getElementById("touch-controls");
 
   const overlayMenu = document.getElementById("overlay-menu");
@@ -24,6 +25,7 @@
   const hudBatteryChip = document.getElementById("hud-battery-chip");
   const ballastFill = document.getElementById("ballast-fill");
   const hudDampenerState = document.getElementById("hud-dampener-state");
+  const hudTiltVal = document.getElementById("hud-tilt-val");
   const hudStabilityChip = document.getElementById("hud-stability-chip");
   const hudStabilityPct = document.getElementById("hud-stability-pct");
   const stabilityFill = document.getElementById("stability-fill");
@@ -93,6 +95,14 @@
         : hullPct < 60
           ? "linear-gradient(90deg, #d4ab62, #f2cf8d)"
           : "linear-gradient(90deg, #3fb8a8, #7ee0c6)";
+
+    if (hudTiltVal && typeof game !== "undefined" && game.getSession) {
+      const tilt = session.tiltDeg != null ? session.tiltDeg : 0;
+      const sign = tilt >= 0 ? "+" : "";
+      hudTiltVal.textContent = `${sign}${tilt.toFixed(1)}°`;
+      const absT = Math.abs(tilt);
+      hudTiltVal.style.color = absT >= 30 ? "#ffb4ad" : absT > 18 ? "#f2cf8d" : "#7ee0c6";
+    }
 
     const stabPct = Math.max(0, Math.min(100, session.stabilityPct != null ? session.stabilityPct : 100));
     const stabState = (session.stabilityState || "STABLE").toUpperCase();
@@ -195,6 +205,7 @@
     overlayPause.classList.toggle("hidden", mode !== "paused");
     overlayGameOver.classList.toggle("hidden", mode !== "gameover");
     hudTop.classList.toggle("hidden", mode === "menu");
+    if (hudControlsBar) hudControlsBar.classList.toggle("hidden", mode !== "playing");
 
     const showTouch = isTouchDevice() && mode === "playing";
     touchControls.classList.toggle("hidden", !showTouch);

@@ -79,6 +79,7 @@ window.FjordGame = function (canvas, ui) {
   }
 
   function syncHud() {
+    session.tiltDeg = vessel.tiltDeg;
     if (ui.onHudUpdate) {
       ui.onHudUpdate(session);
     }
