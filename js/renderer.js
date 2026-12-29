@@ -1737,6 +1737,69 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
+  function drawCalvingWarning(ctx, layout, session, palette) {
+    if (!session.calvingWarnTimer || session.calvingWarnTimer <= 0) return;
+    const progress = 1 - Math.min(1, session.calvingWarnTimer / 2.2);
+    const pulse = 0.55 + 0.45 * Math.sin(session.time * 18);
+    const w = layout.width;
+    const waterY = layout.waterY;
+
+    ctx.save();
+
+    // Right-edge calving fracture glow & falling ice dust
+    const edgeGrad = ctx.createLinearGradient(w - 110, 0, w, 0);
+    edgeGrad.addColorStop(0, "rgba(226, 100, 90, 0)");
+    edgeGrad.addColorStop(1, `rgba(226, 100, 90, ${0.18 + pulse * 0.22})`);
+    ctx.fillStyle = edgeGrad;
+    ctx.fillRect(w - 110, 0, 110, waterY + 24);
+
+    // Expanding target impact ring on the waterline where the calved iceberg will enter
+    const ringX = w - 26;
+    ctx.strokeStyle = palette.iceTop || "#e8f6fb";
+    ctx.globalAlpha = 0.45 + pulse * 0.4;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(ringX, waterY + 4, 22 + progress * 34, 6 + progress * 7, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Compact top-center calving warning banner with countdown bar
+    const bw = layout.isMobile ? 196 : 232;
+    const bh = 38;
+    const bx = w * 0.5 - bw * 0.5;
+    const by = layout.isMobile ? 116 : 68;
+
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = "rgba(44, 16, 18, 0.86)";
+    ctx.strokeStyle = `rgba(226, 100, 90, ${0.65 + pulse * 0.35})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffb4ad";
+    ctx.font = "700 10px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`▲ GLACIER CALVING · ${session.calvingWarnTimer.toFixed(1)}s`, w * 0.5, by + 13);
+
+    // Countdown progress bar
+    const barW = bw - 28;
+    const barX = bx + 14;
+    const barY = by + 25;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, 5, 3);
+    ctx.fill();
+
+    ctx.fillStyle = CFG.COLORS.danger;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, Math.max(4, barW * (1 - progress)), 5, 3);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawHazardWarning(ctx, layout, session) {
     const threat = session.nearestThreat;
     if (!threat) return;
@@ -1905,6 +1968,7 @@ window.FjordRenderer = (function () {
       drawWindIndicator(ctx, layout, session);
       drawRouteIndicator(ctx, layout, session);
       drawHazardWarning(ctx, layout, session);
+      drawCalvingWarning(ctx, layout, session, palette);
       drawPopupsAndBanner(ctx, width, height, session, palette);
     }
 
