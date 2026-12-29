@@ -76,6 +76,22 @@ window.FjordRenderer = (function () {
     ctx.fill();
     ctx.globalAlpha = 1;
 
+    // Soft high-altitude Arctic cirrus clouds
+    ctx.save();
+    ctx.fillStyle = palette.cloudColor || "rgba(232, 243, 248, 0.2)";
+    for (let i = 0; i < 4; i++) {
+      const span = w + 320;
+      const cx = ((i * span * 0.29 - time * (3.5 + i * 0.7)) % span + span) % span - 160;
+      const cy = waterY * (0.14 + (i % 3) * 0.09);
+      const cw = 150 + i * 32;
+      const ch = 10 + (i % 2) * 5;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + cw * 0.35, cy + 4, cw * 0.55, ch * 0.75, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
     // Aurora ribbons in dusk/night sectors
     if (palette.aurora > 0) {
       ctx.save();
@@ -102,6 +118,70 @@ window.FjordRenderer = (function () {
     }
   }
 
+  function drawDistantGlacier(ctx, w, waterY, scroll, palette) {
+    // Sweeping Arctic glacier massif anchored in the far fjord valley
+    const baseWidth = Math.max(460, w * 0.62);
+    const wrap = w + baseWidth * 0.9;
+    const gx = ((w * 0.52 - scroll * 0.045) % wrap + wrap) % wrap - baseWidth * 0.35;
+    const topY = waterY - Math.min(185, waterY * 0.42);
+    const midY = waterY - Math.min(92, waterY * 0.21);
+
+    ctx.save();
+    // Main glacier body gradient
+    const gGrad = ctx.createLinearGradient(gx, topY, gx, waterY);
+    gGrad.addColorStop(0, palette.glacierLight || "#d8f0f7");
+    gGrad.addColorStop(0.55, palette.glacierMid || "#89bfd2");
+    gGrad.addColorStop(1, palette.glacierDeep || "#4d869e");
+
+    ctx.beginPath();
+    ctx.moveTo(gx - baseWidth * 0.08, waterY + 6);
+    ctx.lineTo(gx + baseWidth * 0.06, midY + 18);
+    ctx.lineTo(gx + baseWidth * 0.22, topY + 26);
+    ctx.lineTo(gx + baseWidth * 0.42, topY);
+    ctx.lineTo(gx + baseWidth * 0.64, topY + 18);
+    ctx.lineTo(gx + baseWidth * 0.84, midY - 4);
+    ctx.lineTo(gx + baseWidth * 1.02, waterY + 6);
+    ctx.closePath();
+    ctx.fillStyle = gGrad;
+    ctx.fill();
+
+    // Sunlit glacier tongue facet
+    ctx.fillStyle = palette.glacierLight || "#e4f6fc";
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.moveTo(gx + baseWidth * 0.42, topY);
+    ctx.lineTo(gx + baseWidth * 0.64, topY + 18);
+    ctx.lineTo(gx + baseWidth * 0.72, waterY + 4);
+    ctx.lineTo(gx + baseWidth * 0.34, waterY + 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Deep blue calving cliff face & vertical crevasses
+    ctx.globalAlpha = 0.68;
+    ctx.fillStyle = palette.glacierDeep || "#4d869e";
+    ctx.beginPath();
+    ctx.moveTo(gx + baseWidth * 0.14, waterY + 4);
+    ctx.lineTo(gx + baseWidth * 0.16, waterY - 26);
+    ctx.lineTo(gx + baseWidth * 0.36, waterY - 34);
+    ctx.lineTo(gx + baseWidth * 0.54, waterY - 22);
+    ctx.lineTo(gx + baseWidth * 0.78, waterY - 30);
+    ctx.lineTo(gx + baseWidth * 0.90, waterY + 4);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = palette.glacierLight || "#e8f6fb";
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 7; i++) {
+      const rx = gx + baseWidth * (0.20 + i * 0.095);
+      ctx.beginPath();
+      ctx.moveTo(rx, waterY - 28 - (i % 3) * 14);
+      ctx.lineTo(rx - 10, waterY - 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function ridgeHeight(x, seed, amp, freq) {
     return (
       Math.abs(Math.sin(x * freq + seed)) * amp * 0.56 +
@@ -111,11 +191,11 @@ window.FjordRenderer = (function () {
     );
   }
 
-  function drawMountainLayer(ctx, w, waterY, scroll, seed, amp, freq, color, snowColor, snowAmount) {
-    const step = 18;
+  function drawMountainLayer(ctx, w, waterY, scroll, seed, amp, freq, color, shadowColor, snowColor, snowShade, snowAmount) {
+    const step = 20;
+    const points = [];
     ctx.beginPath();
     ctx.moveTo(0, waterY + 12);
-    const points = [];
     for (let x = 0; x <= w + step; x += step) {
       const h = ridgeHeight(x + scroll, seed, amp, freq);
       const y = waterY - h;
@@ -127,39 +207,151 @@ window.FjordRenderer = (function () {
     ctx.fillStyle = color;
     ctx.fill();
 
-    // Snow highlight along the upper crests
+    // Sculpted shadow slopes for true alpine 3D relief
+    ctx.save();
+    ctx.fillStyle = shadowColor || "rgba(10, 22, 34, 0.32)";
+    ctx.beginPath();
+    for (let i = 1; i < points.length - 1; i++) {
+      const prev = points[i - 1];
+      const curr = points[i];
+      const next = points[i + 1];
+      if (curr.y <= prev.y && curr.y <= next.y && curr.h > amp * 0.52) {
+        ctx.moveTo(curr.x, curr.y);
+        ctx.lineTo(curr.x + step * 1.4, Math.min(waterY + 4, curr.y + curr.h * 0.65));
+        ctx.lineTo(curr.x - step * 0.25, Math.min(waterY + 4, curr.y + curr.h * 0.72));
+        ctx.closePath();
+      }
+    }
+    ctx.fill();
+
+    // Snowcaps on peak triangles
     if (snowAmount > 0) {
-      ctx.save();
+      for (let i = 1; i < points.length - 1; i++) {
+        const prev = points[i - 1];
+        const curr = points[i];
+        const next = points[i + 1];
+        if (curr.y <= prev.y && curr.y <= next.y && curr.h > amp * 0.66) {
+          const drop = curr.h * (0.28 + snowAmount * 0.24);
+          // Sunlit snow face
+          ctx.globalAlpha = Math.min(0.95, snowAmount + 0.18);
+          ctx.fillStyle = snowColor;
+          ctx.beginPath();
+          ctx.moveTo(curr.x, curr.y);
+          ctx.lineTo(prev.x - step * 0.15, Math.min(waterY, curr.y + drop));
+          ctx.lineTo(curr.x + step * 0.15, Math.min(waterY, curr.y + drop * 0.85));
+          ctx.closePath();
+          ctx.fill();
+
+          // Shaded snow face
+          ctx.globalAlpha = Math.min(0.82, snowAmount);
+          ctx.fillStyle = snowShade || snowColor;
+          ctx.beginPath();
+          ctx.moveTo(curr.x, curr.y);
+          ctx.lineTo(next.x + step * 0.25, Math.min(waterY, curr.y + drop * 1.05));
+          ctx.lineTo(curr.x + step * 0.15, Math.min(waterY, curr.y + drop * 0.85));
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // Crisp snow-dusted ridge highlight
       ctx.strokeStyle = snowColor;
-      ctx.globalAlpha = snowAmount;
-      ctx.lineWidth = 3.2;
+      ctx.globalAlpha = snowAmount * 0.72;
+      ctx.lineWidth = 2.4;
       ctx.lineJoin = "round";
       ctx.beginPath();
       let drawing = false;
       for (let i = 0; i < points.length; i++) {
         const p = points[i];
-        if (p.h > amp * 0.72) {
+        if (p.h > amp * 0.74) {
           if (!drawing) {
-            ctx.moveTo(p.x, p.y + 1.5);
+            ctx.moveTo(p.x, p.y + 1);
             drawing = true;
           } else {
-            ctx.lineTo(p.x, p.y + 1.5);
+            ctx.lineTo(p.x, p.y + 1);
           }
         } else {
           drawing = false;
         }
       }
       ctx.stroke();
-      ctx.restore();
     }
+    ctx.restore();
+  }
+
+  function drawFloatingIceFormations(ctx, w, waterY, scroll, time, palette) {
+    // Distant sculptural icebergs & flat-topped tabular floes along the frozen fjord
+    const formations = [
+      { offset: 0.14, width: 92, height: 30, speed: 0.14, tabular: true },
+      { offset: 0.42, width: 118, height: 46, speed: 0.11, tabular: false },
+      { offset: 0.68, width: 78, height: 22, speed: 0.16, tabular: true },
+      { offset: 0.91, width: 104, height: 38, speed: 0.12, tabular: false }
+    ];
+    const span = w + 320;
+    ctx.save();
+    for (let i = 0; i < formations.length; i++) {
+      const f = formations[i];
+      const fx = ((f.offset * span - scroll * f.speed) % span + span) % span - 160;
+      const fy = waterY + 2 + Math.sin(time * 0.9 + i * 1.7) * 1.5;
+      const hw = f.width * 0.5;
+      const hh = f.height;
+
+      // Subtle mirror reflection in the frozen fjord
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = palette.glacierMid || "#89bfd2";
+      ctx.beginPath();
+      ctx.moveTo(fx - hw * 0.85, fy + 2);
+      ctx.lineTo(fx + hw * 0.85, fy + 2);
+      ctx.lineTo(fx + hw * 0.5, fy + hh * 0.58);
+      ctx.lineTo(fx - hw * 0.55, fy + hh * 0.52);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main ice body
+      ctx.globalAlpha = 0.86;
+      ctx.fillStyle = palette.iceSide || "#7db7cb";
+      ctx.beginPath();
+      if (f.tabular) {
+        ctx.moveTo(fx - hw, fy + 3);
+        ctx.lineTo(fx - hw * 0.82, fy - hh * 0.86);
+        ctx.lineTo(fx + hw * 0.72, fy - hh);
+        ctx.lineTo(fx + hw, fy + 3);
+      } else {
+        ctx.moveTo(fx - hw, fy + 3);
+        ctx.lineTo(fx - hw * 0.58, fy - hh * 0.68);
+        ctx.lineTo(fx - hw * 0.06, fy - hh);
+        ctx.lineTo(fx + hw * 0.42, fy - hh * 0.74);
+        ctx.lineTo(fx + hw, fy + 3);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Sunlit snow-crusted top face
+      ctx.fillStyle = palette.iceTop || "#e8f6fb";
+      ctx.beginPath();
+      if (f.tabular) {
+        ctx.moveTo(fx - hw * 0.82, fy - hh * 0.86);
+        ctx.lineTo(fx + hw * 0.72, fy - hh);
+        ctx.lineTo(fx + hw * 0.8, fy - hh * 0.72);
+        ctx.lineTo(fx - hw * 0.74, fy - hh * 0.62);
+      } else {
+        ctx.moveTo(fx - hw * 0.58, fy - hh * 0.68);
+        ctx.lineTo(fx - hw * 0.06, fy - hh);
+        ctx.lineTo(fx + hw * 0.06, fy + 3);
+        ctx.lineTo(fx - hw, fy + 3);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawMist(ctx, w, waterY) {
-    const mistGrad = ctx.createLinearGradient(0, waterY - 95, 0, waterY + 6);
-    mistGrad.addColorStop(0, "rgba(210, 228, 236, 0)");
-    mistGrad.addColorStop(1, "rgba(210, 228, 236, 0.22)");
+    const mistGrad = ctx.createLinearGradient(0, waterY - 105, 0, waterY + 8);
+    mistGrad.addColorStop(0, "rgba(218, 236, 244, 0)");
+    mistGrad.addColorStop(1, "rgba(218, 236, 244, 0.28)");
     ctx.fillStyle = mistGrad;
-    ctx.fillRect(0, waterY - 95, w, 101);
+    ctx.fillRect(0, waterY - 105, w, 113);
   }
 
   function drawWater(ctx, w, h, waterY, session, palette) {
@@ -175,13 +367,36 @@ window.FjordRenderer = (function () {
 
     const waterGrad = ctx.createLinearGradient(0, waterY - 25, 0, h);
     waterGrad.addColorStop(0, palette.waterTop);
-    waterGrad.addColorStop(0.55, "#0e3747");
+    waterGrad.addColorStop(0.45, palette.waterMid || "#113d4f");
     waterGrad.addColorStop(1, palette.waterDeep);
     ctx.fillStyle = waterGrad;
     ctx.fill(path);
 
-    // Foam crest highlight
+    // Subtle polar sky shimmer reflection on the icy surface
     ctx.save();
+    ctx.clip(path);
+    const reflGrad = ctx.createLinearGradient(w * 0.72, waterY, w * 0.72, h);
+    reflGrad.addColorStop(0, palette.waterReflect || "rgba(218, 240, 248, 0.16)");
+    reflGrad.addColorStop(1, "rgba(218, 240, 248, 0)");
+    ctx.fillStyle = reflGrad;
+    ctx.fillRect(0, waterY - 30, w, h - waterY + 30);
+
+    // Drifting translucent ice plates / frozen water patches
+    const floeSpan = w + 260;
+    for (let i = 0; i < 9; i++) {
+      const fx = ((i * floeSpan * 0.13 - session.worldX * (0.42 + (i % 3) * 0.12)) % floeSpan + floeSpan) % floeSpan - 130;
+      const fy = waterY + 26 + (i % 4) * ((h - waterY) * 0.18);
+      const fw = 52 + (i % 3) * 28;
+      const fh = 5 + (i % 2) * 4;
+      ctx.fillStyle = palette.iceTop || "#e8f6fb";
+      ctx.globalAlpha = 0.10 + (i % 3) * 0.04;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, fw, fh, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Foam & frost crest highlight
     ctx.beginPath();
     for (let x = 0; x <= w + step; x += step) {
       const wave = ENT.sampleWave(x, session.worldX, session.time, session.waveAmp, session.waveSpeed);
@@ -189,25 +404,28 @@ window.FjordRenderer = (function () {
       else ctx.lineTo(x, waterY + wave.offsetY);
     }
     ctx.strokeStyle = palette.foam;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.2;
     ctx.stroke();
 
-    // Subtle secondary depth swell line
-    ctx.beginPath();
-    for (let x = 0; x <= w + step; x += step) {
-      const wave = ENT.sampleWave(
-        x + 40,
-        session.worldX * 0.85,
-        session.time * 0.9,
-        session.waveAmp * 0.6,
-        session.waveSpeed * 0.85
-      );
-      if (x === 0) ctx.moveTo(x, waterY + 34 + wave.offsetY);
-      else ctx.lineTo(x, waterY + 34 + wave.offsetY);
+    // Subtle secondary depth swell lines
+    for (let s = 1; s <= 2; s++) {
+      ctx.beginPath();
+      for (let x = 0; x <= w + step; x += step) {
+        const wave = ENT.sampleWave(
+          x + s * 48,
+          session.worldX * (0.88 - s * 0.08),
+          session.time * (0.9 - s * 0.08),
+          session.waveAmp * (0.58 - s * 0.12),
+          session.waveSpeed * 0.85
+        );
+        const yy = waterY + s * 36 + wave.offsetY;
+        if (x === 0) ctx.moveTo(x, yy);
+        else ctx.lineTo(x, yy);
+      }
+      ctx.strokeStyle = s === 1 ? "rgba(210, 240, 248, 0.18)" : "rgba(180, 224, 232, 0.10)";
+      ctx.lineWidth = s === 1 ? 2.2 : 1.5;
+      ctx.stroke();
     }
-    ctx.strokeStyle = "rgba(180, 224, 232, 0.14)";
-    ctx.lineWidth = 2;
-    ctx.stroke();
     ctx.restore();
   }
 
@@ -678,20 +896,25 @@ window.FjordRenderer = (function () {
 
     drawSky(ctx, width, height, waterY, palette, session.time);
 
-    // Three parallax fjord cliff layers
+    // Distant glacier nestled between the snowy fjord peaks
     drawMountainLayer(
-      ctx, width, waterY, session.worldX * 0.10, 1.2,
-      Math.min(195, height * 0.30), 0.0029, palette.farCliff, palette.snowCap, 0.55
+      ctx, width, waterY, session.worldX * 0.08, 1.2,
+      Math.min(205, height * 0.31), 0.0028,
+      palette.farCliff, palette.farShadow, palette.snowCap, palette.snowShade, 0.68
     );
+    drawDistantGlacier(ctx, width, waterY, session.worldX, palette);
     drawMountainLayer(
-      ctx, width, waterY, session.worldX * 0.22, 3.8,
-      Math.min(145, height * 0.22), 0.0041, palette.midCliff, palette.snowCap, 0.40
+      ctx, width, waterY, session.worldX * 0.20, 3.8,
+      Math.min(150, height * 0.23), 0.0040,
+      palette.midCliff, palette.midShadow, palette.snowCap, palette.snowShade, 0.52
     );
     drawMist(ctx, width, waterY);
     drawMountainLayer(
-      ctx, width, waterY, session.worldX * 0.38, 7.1,
-      Math.min(82, height * 0.13), 0.0056, palette.nearCliff, palette.snowCap, 0.18
+      ctx, width, waterY, session.worldX * 0.34, 7.1,
+      Math.min(86, height * 0.14), 0.0055,
+      palette.nearCliff, palette.nearShadow, palette.snowCap, palette.snowShade, 0.28
     );
+    drawFloatingIceFormations(ctx, width, waterY, session.worldX, session.time, palette);
 
     // Beacons behind/along waterline
     for (let i = 0; i < beacons.length; i++) {
