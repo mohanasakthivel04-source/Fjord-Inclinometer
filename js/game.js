@@ -275,7 +275,7 @@ window.FjordGame = function (canvas, ui) {
         session.popups.push(
           ENT.createPopup(vesselX, waterY + wave.offsetY - 96 * layout.entityScale, "LOW BATTERY", CFG.COLORS.danger)
         );
-        AUDIO.playWarn();
+        AUDIO.playBatteryWarn();
         session.dashWarnCooldown = 0.85;
       }
       session.dashActive = false;
@@ -306,6 +306,9 @@ window.FjordGame = function (canvas, ui) {
       session.ballast = 100;
     }
 
+    // Ambient Arctic wind audio follows live wind force
+    AUDIO.updateWind(Math.min(1, Math.abs(session.windForce) / 22), session.mode === "playing");
+
     // --- Movable Ballast Sled horizontal physics (-1 = port, +1 = starboard) ---
     const dashMult = session.dashActive ? CFG.DASH_SPEED_MULT : 1;
     let sledAccel = steerInput * CFG.SLED_ACCEL * dashMult;
@@ -332,8 +335,11 @@ window.FjordGame = function (canvas, ui) {
       if (vessel.sledVel > 0) vessel.sledVel *= -0.25;
     }
 
-    // Subtle snow puffs kicked up by the moving sled runners
+    // Subtle snow puffs & slide audio from the moving sled runners
     vessel.sledPuffTimer -= dt;
+    if (Math.abs(vessel.sledVel) > 0.4) {
+      AUDIO.playSledMove(Math.abs(vessel.sledVel) / CFG.SLED_MAX_SPEED);
+    }
     if (vessel.sledPuffTimer <= 0 && Math.abs(vessel.sledVel) > 0.35) {
       const localX = vessel.sledPos * 92 * layout.entityScale;
       const tiltRad = (vessel.tiltDeg * Math.PI) / 180;
@@ -537,7 +543,7 @@ window.FjordGame = function (canvas, ui) {
         session.popups.push(
           ENT.createPopup(width * 0.56, waterY - 120, "▲ GLACIER CALVING", CFG.COLORS.amber)
         );
-        AUDIO.playWarn();
+        AUDIO.playIceCrack();
       }
     }
 

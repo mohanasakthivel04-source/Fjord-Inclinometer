@@ -90,6 +90,19 @@ body {
   gap: 6px;
 }
 
+.volume-slider {
+  width: 62px;
+  height: 4px;
+  accent-color: var(--brass-bright);
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .volume-slider {
+    width: 44px;
+  }
+}
+
 .hud-chip {
   display: flex;
   align-items: baseline;

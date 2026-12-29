@@ -294,6 +294,18 @@
     const muted = window.FjordAudio.toggleMute();
     muteIcon.textContent = muted ? "×" : "♪";
   });
+  const volumeSlider = document.getElementById("volume-slider");
+  if (volumeSlider) {
+    volumeSlider.addEventListener("input", function () {
+      window.FjordAudio.unlock();
+      const val = Number(volumeSlider.value) / 100;
+      window.FjordAudio.setVolume(val);
+      if (val > 0 && window.FjordAudio.isMuted()) {
+        window.FjordAudio.setMuted(false);
+        muteIcon.textContent = "♪";
+      }
+    });
+  }
 
   // Helper to resolve keyboard event to canonical code (supports e.code and e.key fallback)
   function normalizeKeyCode(e) {
