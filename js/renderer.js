@@ -798,15 +798,30 @@ window.FjordRenderer = (function () {
     ctx.closePath();
     ctx.fill();
 
-    // Crisp sunlit lip highlight along the deck edge
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-    ctx.lineWidth = 1.6;
+    // Crisp sunlit lip highlight & subtle frost shimmer along the deck edge
+    const shimmer = 0.78 + 0.16 * Math.sin(session.time * 2.8);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${shimmer})`;
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
     ctx.moveTo(-135, -6);
     ctx.lineTo(-52, -5.5);
     ctx.lineTo(44, -6.2);
     ctx.lineTo(137, -6);
     ctx.stroke();
+
+    // Soft glacial specular sheen across the upper deck
+    const sheenGrad = ctx.createLinearGradient(-120, -18, 120, -6);
+    sheenGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+    sheenGrad.addColorStop(0.5, "rgba(255, 255, 255, 0.22)");
+    sheenGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = sheenGrad;
+    ctx.beginPath();
+    ctx.moveTo(-120, -6);
+    ctx.lineTo(-56, -18);
+    ctx.lineTo(62, -18);
+    ctx.lineTo(120, -6);
+    ctx.closePath();
+    ctx.fill();
 
     // Subtle snowdrift shading patches across the deck surface
     ctx.fillStyle = "rgba(130, 178, 198, 0.24)";

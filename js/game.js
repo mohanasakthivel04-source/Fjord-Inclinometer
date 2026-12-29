@@ -24,11 +24,13 @@ window.FjordGame = function (canvas, ui) {
   let cargo = [];
   let cargoTimer = 4.5;
   let sprays = [];
-  let atmosphere = ENT.createAtmosphere(72);
-  let iceParticles = ENT.createFloatingIceParticles(28);
+  const isCompactDevice = Boolean(ui.isTouch ? ui.isTouch() : false) || window.innerWidth <= 640;
+  let atmosphere = ENT.createAtmosphere(isCompactDevice ? 52 : 72);
+  let iceParticles = ENT.createFloatingIceParticles(isCompactDevice ? 18 : 28);
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = (window.innerWidth <= 640 || isTouch) ? 1.5 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     width = window.visualViewport ? window.visualViewport.width : window.innerWidth;
     height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     isTouch = Boolean(ui.isTouch ? ui.isTouch() : false);
@@ -85,8 +87,11 @@ window.FjordGame = function (canvas, ui) {
     }
   }
 
+  const MAX_SPRAYS = 64;
   function spawnSprayBurst(x, y, count, color, speedScale) {
-    for (let i = 0; i < count; i++) {
+    if (sprays.length >= MAX_SPRAYS) return;
+    const allowed = Math.min(count, MAX_SPRAYS - sprays.length);
+    for (let i = 0; i < allowed; i++) {
       const ang = -Math.PI * (0.15 + Math.random() * 0.7);
       const spd = (45 + Math.random() * 95) * (speedScale || 1);
       sprays.push(
