@@ -980,9 +980,8 @@ window.FjordRenderer = (function () {
     }
 
     // --- 4. Visible gravity-hanging plumb-bob ---
-    // Counter-rotate by vessel tilt so wire hangs straight down with gravity (+ subtle sway lag)
-    const swayLag = Math.max(-5, Math.min(5, -vessel.angularVel * 0.08));
-    const bobAngleDeg = -vessel.tiltDeg + swayLag;
+    // Render using true damped pendulum angle relative to the tilting rig frame
+    const bobAngleDeg = (vessel.plumbAngleDeg || 0) - vessel.tiltDeg;
     const bobRad = (bobAngleDeg * Math.PI) / 180;
     const wireLen = scaleR + 1;
 

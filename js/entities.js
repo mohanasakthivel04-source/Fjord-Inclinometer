@@ -20,11 +20,15 @@ window.FjordEntities = (function () {
       screenXRatio: 0.30,
       tiltDeg: 0,
       angularVel: 0,
+      angularAcc: 0,
       bobY: 0,
       invulnTimer: 0,
       lockProgress: 0,
       inTargetBand: false,
-      splashTimer: 0
+      splashTimer: 0,
+      // Real damped pendulum state for the plumb-bob (in world degrees, 0° = straight down)
+      plumbAngleDeg: 0,
+      plumbVel: 0
     };
   }
 

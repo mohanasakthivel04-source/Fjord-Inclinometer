@@ -185,11 +185,25 @@ window.FjordGame = function (canvas, ui) {
     const angularAcc =
       playerTorque + waveTorque + session.windForce + keelTorque + ballastTorque - vessel.angularVel * damping;
 
+    vessel.angularAcc = angularAcc;
     vessel.angularVel += angularAcc * dt;
     vessel.tiltDeg += vessel.angularVel * dt;
     vessel.tiltDeg = Math.max(-CFG.MAX_TILT_DEG, Math.min(CFG.MAX_TILT_DEG, vessel.tiltDeg));
     vessel.bobY = Math.sin(session.time * 3.1) * 2.2;
     if (vessel.invulnTimer > 0) vessel.invulnTimer = Math.max(0, vessel.invulnTimer - dt);
+
+    // Damped gravity pendulum physics for the plumb-bob around the central pivot
+    const angleRad = (vessel.plumbAngleDeg * Math.PI) / 180;
+    const gravityRestore = -26 * Math.sin(angleRad) * (180 / Math.PI); // deg/s^2
+    const pivotInertia = -angularAcc * 0.55; // expressive inertial kick from platform tilt changes
+    const subtleWind = session.windForce * 0.12;
+    const plumbDamping = session.ballastActive ? 4.2 : 2.35;
+    const plumbAcc = gravityRestore + pivotInertia + subtleWind - vessel.plumbVel * plumbDamping;
+    vessel.plumbVel += plumbAcc * dt;
+    vessel.plumbAngleDeg += vessel.plumbVel * dt;
+    // Clamp to avoid unrealistic wrap-around relative to the scale frame
+    const relBob = Math.max(-52, Math.min(52, vessel.plumbAngleDeg - vessel.tiltDeg));
+    vessel.plumbAngleDeg = vessel.tiltDeg + relBob;
 
     // Spray off the glacier-floe flanks when rocking in swells
     vessel.splashTimer -= dt;
@@ -333,8 +347,20 @@ window.FjordGame = function (canvas, ui) {
   function stepMenuAmbient(dt) {
     session.worldX += 46 * dt;
     const wave = ENT.sampleWave(width * layout.vesselXRatio, session.worldX, session.time, 14, 1.25);
-    vessel.tiltDeg = wave.slopeDeg * 0.85;
+    const prevTilt = vessel.tiltDeg;
+    const nextTilt = wave.slopeDeg * 0.85;
+    const nextVel = (nextTilt - prevTilt) / dt;
+    const accel = (nextVel - vessel.angularVel) / dt;
+    vessel.angularVel = nextVel;
+    vessel.tiltDeg = nextTilt;
     vessel.bobY = Math.sin(session.time * 2.2) * 2;
+
+    // Gentle ambient pendulum swing on title screen
+    const angleRad = (vessel.plumbAngleDeg * Math.PI) / 180;
+    const gravityRestore = -24 * Math.sin(angleRad) * (180 / Math.PI);
+    const plumbAcc = gravityRestore - Math.max(-120, Math.min(120, accel)) * 0.14 - vessel.plumbVel * 2.6;
+    vessel.plumbVel += plumbAcc * dt;
+    vessel.plumbAngleDeg += vessel.plumbVel * dt;
   }
 
   function fixedUpdate(dt) {
