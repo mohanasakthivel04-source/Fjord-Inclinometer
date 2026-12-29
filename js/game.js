@@ -47,6 +47,31 @@ window.FjordGame = function (canvas, ui) {
     session.targetBand = beacons[0].bandHalf;
   }
 
+  function computeStability(absTilt) {
+    if (absTilt <= CFG.SAFE_TILT_DEG) {
+      // 0° -> 100%, 18° -> 70%
+      const ratio = absTilt / CFG.SAFE_TILT_DEG;
+      return {
+        pct: Math.round(100 - ratio * 30),
+        state: "STABLE"
+      };
+    }
+    if (absTilt < CFG.DANGER_TILT_DEG) {
+      // 18° -> 70%, 30° -> 30%
+      const ratio = (absTilt - CFG.SAFE_TILT_DEG) / (CFG.DANGER_TILT_DEG - CFG.SAFE_TILT_DEG);
+      return {
+        pct: Math.round(70 - ratio * 40),
+        state: "WARNING"
+      };
+    }
+    // 30° -> 30%, 44.5° -> 0%
+    const ratio = Math.min(1, (absTilt - CFG.DANGER_TILT_DEG) / (CFG.CAPSIZE_TILT_DEG - CFG.DANGER_TILT_DEG));
+    return {
+      pct: Math.max(0, Math.round(30 - ratio * 30)),
+      state: "CRITICAL"
+    };
+  }
+
   function syncHud() {
     if (ui.onHudUpdate) {
       ui.onHudUpdate(session);
@@ -271,8 +296,13 @@ window.FjordGame = function (canvas, ui) {
       vessel.splashTimer = 0.085;
     }
 
-    // Over-tilt hull damage & warning
+    // Update live stability percentage & condition from current tilt angle
     const absTilt = Math.abs(vessel.tiltDeg);
+    const stability = computeStability(absTilt);
+    session.stabilityPct = stability.pct;
+    session.stabilityState = stability.state;
+
+    // Over-tilt hull damage & warning
     if (absTilt >= CFG.CAPSIZE_TILT_DEG) {
       triggerGameOver("VESSEL CAPSIZED");
       return;

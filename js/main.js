@@ -15,6 +15,10 @@
   const hudCombo = document.getElementById("hud-combo");
   const hullFill = document.getElementById("hull-fill");
   const ballastFill = document.getElementById("ballast-fill");
+  const hudStabilityChip = document.getElementById("hud-stability-chip");
+  const hudStabilityPct = document.getElementById("hud-stability-pct");
+  const stabilityFill = document.getElementById("stability-fill");
+  const hudStabilityState = document.getElementById("hud-stability-state");
 
   const menuBestScore = document.getElementById("menu-best-score");
   const menuBestSector = document.getElementById("menu-best-sector");
@@ -58,6 +62,22 @@
         : hullPct < 60
           ? "linear-gradient(90deg, #d4ab62, #f2cf8d)"
           : "linear-gradient(90deg, #3fb8a8, #7ee0c6)";
+
+    const stabPct = Math.max(0, Math.min(100, session.stabilityPct != null ? session.stabilityPct : 100));
+    const stabState = (session.stabilityState || "STABLE").toUpperCase();
+    const stabClass = stabState.toLowerCase();
+    hudStabilityPct.textContent = `${stabPct}%`;
+    stabilityFill.style.width = `${stabPct}%`;
+    stabilityFill.style.background =
+      stabClass === "critical"
+        ? "linear-gradient(90deg, #e2645a, #ff9d94)"
+        : stabClass === "warning"
+          ? "linear-gradient(90deg, #d4ab62, #f2cf8d)"
+          : "linear-gradient(90deg, #3fb8a8, #7ee0c6)";
+    hudStabilityState.textContent = stabState;
+    hudStabilityState.className = `stability-badge ${stabClass}`;
+    hudStabilityChip.classList.remove("stable", "warning", "critical");
+    hudStabilityChip.classList.add(stabClass);
 
     ballastFill.style.width = `${Math.max(0, Math.min(100, session.ballast))}%`;
     menuBestScore.textContent = padScore(session.bestScore);

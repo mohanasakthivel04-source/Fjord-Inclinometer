@@ -50,6 +50,8 @@ window.FjordState = (function () {
       hull: CFG.MAX_HULL,
       ballast: 100,
       ballastActive: false,
+      stabilityPct: 100,
+      stabilityState: "STABLE", // STABLE | WARNING | CRITICAL
       bestScore: best.bestScore,
       bestSector: best.bestSector,
       newBest: false,

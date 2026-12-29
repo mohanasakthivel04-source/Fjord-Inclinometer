@@ -1541,12 +1541,12 @@ window.FjordRenderer = (function () {
     ctx.textBaseline = "middle";
     ctx.fillText(`${sign}${vessel.tiltDeg.toFixed(1)}°`, 0, -radius * 0.48);
 
-    // Status pill badge (SAFE / CAUTION / DANGER)
+    // Status pill badge (STABLE / WARNING / CRITICAL) matching HUD
     const statusText = isDanger
-      ? "DANGER"
+      ? "CRITICAL"
       : isSafe
-        ? (vessel.inTargetBand ? "SAFE · LOCK" : "SAFE")
-        : "CAUTION";
+        ? (vessel.inTargetBand ? "STABLE · LOCK" : "STABLE")
+        : "WARNING";
     const pillBg = isDanger
       ? `rgba(226, 100, 90, ${0.28 * dangerPulse})`
       : isSafe
@@ -1561,7 +1561,7 @@ window.FjordRenderer = (function () {
     ctx.fillStyle = pillBg;
     ctx.strokeStyle = pillBorder;
     ctx.lineWidth = 1;
-    const pw = statusText.length > 7 ? 78 : 58;
+    const pw = statusText.length > 9 ? 90 : statusText.length > 6 ? 70 : 58;
     ctx.beginPath();
     ctx.roundRect(-pw * 0.5, -radius * 0.30 - 8, pw, 16, 8);
     ctx.fill();
