@@ -1,0 +1,87 @@
+/* G1073 - Fjord Inclinometer | State, Save Data & Input */
+window.FjordState = (function () {
+  const CFG = window.FJORD_CONFIG;
+
+  function loadBest() {
+    try {
+      const raw = localStorage.getItem(CFG.STORAGE_KEY);
+      if (!raw) return { bestScore: 0, bestSector: 1 };
+      const parsed = JSON.parse(raw);
+      return {
+        bestScore: Number(parsed.bestScore) || 0,
+        bestSector: Math.max(1, Number(parsed.bestSector) || 1)
+      };
+    } catch (_) {
+      return { bestScore: 0, bestSector: 1 };
+    }
+  }
+
+  function saveBest(bestScore, bestSector) {
+    try {
+      localStorage.setItem(
+        CFG.STORAGE_KEY,
+        JSON.stringify({ bestScore: Math.floor(bestScore), bestSector: Math.floor(bestSector) })
+      );
+    } catch (_) {}
+  }
+
+  function createInputState() {
+    return {
+      left: false,
+      right: false,
+      ballast: false,
+      touchLeft: false,
+      touchRight: false,
+      touchBallast: false
+    };
+  }
+
+  function createSession() {
+    const best = loadBest();
+    return {
+      mode: "menu", // menu | playing | paused | gameover
+      time: 0,
+      worldX: 0,
+      score: 0,
+      sector: 1,
+      readings: 0,
+      combo: 1,
+      bestCombo: 1,
+      hull: CFG.MAX_HULL,
+      ballast: 100,
+      ballastActive: false,
+      bestScore: best.bestScore,
+      bestSector: best.bestSector,
+      newBest: false,
+      gameoverReason: "VESSEL CAPSIZED",
+
+      // Dynamic fjord environment
+      windForce: 0,          // deg/s^2 external push
+      windTarget: 0,
+      windTimer: 3,
+      waveAmp: 18,
+      waveSpeed: 1.55,
+      targetTilt: 0,         // deg target calibration center
+      targetBand: 11,        // +/- deg half-width of green band
+      screenShake: 0,
+      flashAlpha: 0,
+      flashColor: "#7ee0c6",
+      sectorBannerTimer: 0,
+      warnCooldown: 0,
+
+      // Spawners
+      nextBeaconDist: 260,
+      nextHazardDist: 520,
+
+      // Floating callouts
+      popups: []
+    };
+  }
+
+  return {
+    loadBest: loadBest,
+    saveBest: saveBest,
+    createInputState: createInputState,
+    createSession: createSession
+  };
+})();

@@ -1,0 +1,403 @@
+/* G1073 - Fjord Inclinometer | Core Game Loop & Simulation */
+window.FjordGame = function (canvas, ui) {
+  const CFG = window.FJORD_CONFIG;
+  const ENT = window.FjordEntities;
+  const AUDIO = window.FjordAudio;
+  const STATE = window.FjordState;
+  const RENDERER = window.FjordRenderer;
+
+  const ctx = canvas.getContext("2d");
+  const input = STATE.createInputState();
+
+  let width = window.innerWidth;
+  let height = window.innerHeight;
+  let rafId = null;
+  let lastTimestamp = 0;
+  let accumulator = 0;
+
+  let session = STATE.createSession();
+  let vessel = ENT.createVessel();
+  let beacons = [];
+  let hazards = [];
+  let sprays = [];
+  let atmosphere = ENT.createAtmosphere(48);
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function resetEntities() {
+    vessel = ENT.createVessel();
+    beacons = [ENT.createBeacon(width * 0.78, 1)];
+    hazards = [];
+    sprays = [];
+    session.targetTilt = beacons[0].targetTilt;
+    session.targetBand = beacons[0].bandHalf;
+  }
+
+  function syncHud() {
+    if (ui.onHudUpdate) {
+      ui.onHudUpdate(session);
+    }
+  }
+
+  function spawnSprayBurst(x, y, count, color, speedScale) {
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * (0.15 + Math.random() * 0.7);
+      const spd = (45 + Math.random() * 95) * (speedScale || 1);
+      sprays.push(
+        ENT.createSpray(
+          x,
+          y,
+          Math.cos(ang) * spd,
+          Math.sin(ang) * spd,
+          color,
+          0.45 + Math.random() * 0.35,
+          2 + Math.random() * 2.5
+        )
+      );
+    }
+  }
+
+  function triggerGameOver(reason) {
+    session.mode = "gameover";
+    session.gameoverReason = reason;
+    session.screenShake = 10;
+    session.flashColor = CFG.COLORS.danger;
+    session.flashAlpha = 0.25;
+
+    if (session.score > session.bestScore || session.sector > session.bestSector) {
+      session.newBest = session.score > session.bestScore;
+      session.bestScore = Math.max(session.bestScore, Math.floor(session.score));
+      session.bestSector = Math.max(session.bestSector, session.sector);
+      STATE.saveBest(session.bestScore, session.bestSector);
+    }
+
+    AUDIO.playGameOver();
+    if (ui.onModeChange) ui.onModeChange("gameover", session);
+  }
+
+  function updateAtmosphere(dt) {
+    for (let i = 0; i < atmosphere.length; i++) {
+      const m = atmosphere[i];
+      m.x += (m.vx - session.windForce * 0.0012) * dt;
+      m.y += m.vy * dt;
+      if (m.x < -0.02) m.x = 1.02;
+      if (m.x > 1.02) m.x = -0.02;
+      if (m.y > 0.78) {
+        m.y = -0.02;
+        m.x = Math.random();
+      }
+    }
+  }
+
+  function updateParticles(dt) {
+    for (let i = sprays.length - 1; i >= 0; i--) {
+      const p = sprays[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        sprays.splice(i, 1);
+        continue;
+      }
+      p.vy += 190 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+
+    for (let i = session.popups.length - 1; i >= 0; i--) {
+      const p = session.popups[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        session.popups.splice(i, 1);
+        continue;
+      }
+      p.y += p.vy * dt;
+    }
+  }
+
+  function stepPlaying(dt) {
+    const scrollSpeed = CFG.BASE_SCROLL_SPEED + (session.sector - 1) * CFG.SPEED_PER_SECTOR;
+    session.worldX += scrollSpeed * dt;
+    session.score += dt * 8 * session.combo;
+
+    // Gradual wave energy scaling
+    session.waveAmp = Math.min(34, 17 + (session.sector - 1) * 2.4);
+    session.waveSpeed = Math.min(2.6, 1.5 + (session.sector - 1) * 0.14);
+
+    // Shifting fjord wind gusts
+    session.windTimer -= dt;
+    if (session.windTimer <= 0) {
+      const maxWind = Math.min(26, 6 + (session.sector - 1) * 3.8);
+      session.windTarget = (Math.random() * 2 - 1) * maxWind;
+      session.windTimer = 2.6 + Math.random() * 2.4;
+    }
+    session.windForce += (session.windTarget - session.windForce) * Math.min(1, dt * 1.4);
+
+    // Vessel physics
+    const vesselX = width * vessel.screenXRatio;
+    const waterY = height * CFG.WATER_RATIO;
+    const wave = ENT.sampleWave(vesselX, session.worldX, session.time, session.waveAmp, session.waveSpeed);
+
+    const steerInput =
+      (input.right || input.touchRight ? 1 : 0) - (input.left || input.touchLeft ? 1 : 0);
+    const wantsBallast = input.ballast || input.touchBallast;
+
+    if (wantsBallast && session.ballast > 1) {
+      if (!session.ballastActive) AUDIO.playBallast();
+      session.ballastActive = true;
+      session.ballast = Math.max(0, session.ballast - CFG.BALLAST_DRAIN * dt);
+    } else {
+      session.ballastActive = false;
+      session.ballast = Math.min(100, session.ballast + CFG.BALLAST_REGEN * dt);
+    }
+
+    const waveTorque = wave.slopeDeg * 1.35;
+    const playerTorque = steerInput * CFG.CONTROL_TORQUE;
+    const keelTorque = -vessel.tiltDeg * (CFG.RIGHTING_TORQUE / 32);
+    const ballastTorque = session.ballastActive ? -vessel.tiltDeg * (CFG.BALLAST_RIGHTING / 22) : 0;
+    const damping = session.ballastActive ? CFG.BALLAST_DAMPING : CFG.ANGULAR_DAMPING;
+
+    const angularAcc =
+      playerTorque + waveTorque + session.windForce + keelTorque + ballastTorque - vessel.angularVel * damping;
+
+    vessel.angularVel += angularAcc * dt;
+    vessel.tiltDeg += vessel.angularVel * dt;
+    vessel.tiltDeg = Math.max(-CFG.MAX_TILT_DEG, Math.min(CFG.MAX_TILT_DEG, vessel.tiltDeg));
+    vessel.bobY = Math.sin(session.time * 3.1) * 2.2;
+    if (vessel.invulnTimer > 0) vessel.invulnTimer = Math.max(0, vessel.invulnTimer - dt);
+
+    // Spray off the hull in swells
+    vessel.splashTimer -= dt;
+    if (vessel.splashTimer <= 0 && (Math.abs(vessel.tiltDeg) > 12 || Math.abs(steerInput) > 0)) {
+      spawnSprayBurst(vesselX + (vessel.tiltDeg >= 0 ? 34 : -34), waterY + wave.offsetY + 2, 2, "rgba(220,242,248,0.65)", 0.55);
+      vessel.splashTimer = 0.09;
+    }
+
+    // Over-tilt hull damage & warning
+    const absTilt = Math.abs(vessel.tiltDeg);
+    if (absTilt >= CFG.CAPSIZE_TILT_DEG) {
+      triggerGameOver("VESSEL CAPSIZED");
+      return;
+    }
+
+    if (session.warnCooldown > 0) session.warnCooldown -= dt;
+    if (absTilt >= CFG.DANGER_TILT_DEG) {
+      const severity = (absTilt - CFG.DANGER_TILT_DEG) / (CFG.CAPSIZE_TILT_DEG - CFG.DANGER_TILT_DEG);
+      session.hull -= CFG.OVER_TILT_DAMAGE * (0.55 + severity) * dt;
+      session.screenShake = Math.max(session.screenShake, 2.5 + severity * 3);
+      if (session.warnCooldown <= 0) {
+        AUDIO.playWarn();
+        session.warnCooldown = 0.45;
+      }
+      if (session.hull <= 0) {
+        session.hull = 0;
+        triggerGameOver("HULL COMPROMISED");
+        return;
+      }
+    }
+
+    // Spawn upcoming survey beacons
+    session.nextBeaconDist -= scrollSpeed * dt;
+    if (session.nextBeaconDist <= 0) {
+      beacons.push(ENT.createBeacon(width + 90, session.sector));
+      session.nextBeaconDist = Math.max(330, 470 - (session.sector - 1) * 14) + Math.random() * 110;
+    }
+
+    // Spawn glacial ice floe hazards (introduced gently from sector 1 onward)
+    session.nextHazardDist -= scrollSpeed * dt;
+    if (session.nextHazardDist <= 0) {
+      hazards.push(ENT.createHazard(width + 120));
+      session.nextHazardDist = Math.max(360, 620 - (session.sector - 1) * 28) + Math.random() * 210;
+    }
+
+    // Track nearest upcoming beacon for the inclinometer's green target band
+    let nextBeacon = null;
+    for (let i = 0; i < beacons.length; i++) {
+      const b = beacons[i];
+      b.x -= scrollSpeed * dt;
+      if (!b.scored && !b.missed && b.x >= vesselX - 36 && (!nextBeacon || b.x < nextBeacon.x)) {
+        nextBeacon = b;
+      }
+    }
+
+    if (nextBeacon) {
+      session.targetTilt += (nextBeacon.targetTilt - session.targetTilt) * Math.min(1, dt * 8);
+      session.targetBand = nextBeacon.bandHalf;
+    } else {
+      session.targetTilt += (0 - session.targetTilt) * Math.min(1, dt * 3);
+    }
+
+    const tiltErr = Math.abs(vessel.tiltDeg - session.targetTilt);
+    vessel.inTargetBand = Boolean(nextBeacon && tiltErr <= session.targetBand);
+
+    // Evaluate beacon pass / capture
+    for (let i = beacons.length - 1; i >= 0; i--) {
+      const b = beacons[i];
+      if (!b.scored && !b.missed && b.x <= vesselX) {
+        const err = Math.abs(vessel.tiltDeg - b.targetTilt);
+        if (err <= b.bandHalf) {
+          b.scored = true;
+          session.readings += 1;
+          session.combo = Math.min(8, session.combo + 1);
+          session.bestCombo = Math.max(session.bestCombo, session.combo);
+          const pts = 100 * session.combo;
+          session.score += pts;
+          session.hull = Math.min(CFG.MAX_HULL, session.hull + CFG.READING_HULL_RECOVER);
+          session.ballast = Math.min(100, session.ballast + CFG.READING_BALLAST_RECOVER);
+          session.flashColor = CFG.COLORS.tealBright;
+          session.flashAlpha = 0.14;
+          session.popups.push(
+            ENT.createPopup(vesselX, waterY + wave.offsetY - 82, `+${pts} LOCKED`, CFG.COLORS.tealBright)
+          );
+          spawnSprayBurst(b.x, waterY + wave.offsetY - 40, 12, CFG.COLORS.tealBright, 1.0);
+          AUDIO.playReading(session.combo);
+
+          // Advance sector every N readings
+          const newSector = Math.floor(session.readings / CFG.READINGS_PER_SECTOR) + 1;
+          if (newSector > session.sector) {
+            session.sector = newSector;
+            session.sectorBannerTimer = 2.6;
+            AUDIO.playSectorUp();
+          }
+        } else {
+          b.missed = true;
+          session.combo = 1;
+          session.popups.push(
+            ENT.createPopup(vesselX, waterY + wave.offsetY - 80, "OFF-LEVEL", CFG.COLORS.danger)
+          );
+        }
+      }
+
+      if (b.x < -120) beacons.splice(i, 1);
+    }
+
+    // Update & collide hazards
+    for (let i = hazards.length - 1; i >= 0; i--) {
+      const hz = hazards[i];
+      hz.x -= scrollSpeed * dt;
+      if (
+        !hz.hit &&
+        vessel.invulnTimer <= 0 &&
+        Math.abs(hz.x - vesselX) < 34 + hz.width * 0.32
+      ) {
+        hz.hit = true;
+        vessel.invulnTimer = 1.1;
+        session.hull = Math.max(0, session.hull - CFG.HAZARD_DAMAGE);
+        session.combo = 1;
+        vessel.angularVel += (Math.random() > 0.5 ? 1 : -1) * 44;
+        session.screenShake = 8;
+        session.flashColor = CFG.COLORS.danger;
+        session.flashAlpha = 0.22;
+        session.popups.push(
+          ENT.createPopup(vesselX, waterY + wave.offsetY - 76, "ICE STRIKE", CFG.COLORS.danger)
+        );
+        spawnSprayBurst(hz.x, waterY + wave.offsetY, 16, "#dff4fb", 1.15);
+        AUDIO.playHit();
+
+        if (session.hull <= 0) {
+          triggerGameOver("HULL BREACHED BY ICE");
+          return;
+        }
+      }
+      if (hz.x < -120) hazards.splice(i, 1);
+    }
+  }
+
+  function stepMenuAmbient(dt) {
+    session.worldX += 46 * dt;
+    const wave = ENT.sampleWave(width * vessel.screenXRatio, session.worldX, session.time, 14, 1.25);
+    vessel.tiltDeg = wave.slopeDeg * 0.85;
+    vessel.bobY = Math.sin(session.time * 2.2) * 2;
+  }
+
+  function fixedUpdate(dt) {
+    if (session.mode === "paused") return;
+    session.time += dt;
+    updateAtmosphere(dt);
+    updateParticles(dt);
+
+    if (session.screenShake > 0) session.screenShake = Math.max(0, session.screenShake - dt * 26);
+    if (session.flashAlpha > 0) session.flashAlpha = Math.max(0, session.flashAlpha - dt * 0.9);
+    if (session.sectorBannerTimer > 0) session.sectorBannerTimer = Math.max(0, session.sectorBannerTimer - dt);
+
+    if (session.mode === "playing") {
+      stepPlaying(dt);
+      syncHud();
+    } else if (session.mode === "menu") {
+      stepMenuAmbient(dt);
+    }
+  }
+
+  function frame(timestamp) {
+    if (!lastTimestamp) lastTimestamp = timestamp;
+    const rawDt = (timestamp - lastTimestamp) / 1000;
+    lastTimestamp = timestamp;
+    accumulator += Math.min(CFG.MAX_DT, Math.max(0, rawDt));
+
+    while (accumulator >= CFG.FIXED_DT) {
+      fixedUpdate(CFG.FIXED_DT);
+      accumulator -= CFG.FIXED_DT;
+    }
+
+    RENDERER.render(ctx, width, height, session, vessel, beacons, hazards, atmosphere, sprays);
+    rafId = window.requestAnimationFrame(frame);
+  }
+
+  return {
+    startLoop: function () {
+      resize();
+      syncHud();
+      if (rafId) window.cancelAnimationFrame(rafId);
+      lastTimestamp = 0;
+      accumulator = 0;
+      rafId = window.requestAnimationFrame(frame);
+    },
+    resize: resize,
+    startNewGame: function () {
+      AUDIO.unlock();
+      AUDIO.playStart();
+      session = STATE.createSession();
+      session.mode = "playing";
+      session.sectorBannerTimer = 2.0;
+      resetEntities();
+      syncHud();
+      if (ui.onModeChange) ui.onModeChange("playing", session);
+    },
+    togglePause: function () {
+      if (session.mode === "playing") {
+        session.mode = "paused";
+        if (ui.onModeChange) ui.onModeChange("paused", session);
+      } else if (session.mode === "paused") {
+        session.mode = "playing";
+        if (ui.onModeChange) ui.onModeChange("playing", session);
+      }
+    },
+    returnToMenu: function () {
+      session = STATE.createSession();
+      session.mode = "menu";
+      resetEntities();
+      syncHud();
+      if (ui.onModeChange) ui.onModeChange("menu", session);
+    },
+    setKey: function (code, down) {
+      if (code === "ArrowLeft" || code === "KeyA") input.left = down;
+      if (code === "ArrowRight" || code === "KeyD") input.right = down;
+      if (code === "Space" || code === "ShiftLeft" || code === "ShiftRight") input.ballast = down;
+    },
+    setTouch: function (control, down) {
+      if (control === "left") input.touchLeft = down;
+      if (control === "right") input.touchRight = down;
+      if (control === "ballast") input.touchBallast = down;
+    },
+    getSession: function () {
+      return session;
+    }
+  };
+};

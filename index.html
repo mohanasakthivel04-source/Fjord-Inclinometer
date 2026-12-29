@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>G1073 - Fjord Inclinometer</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="game-shell" class="game-shell">
+    <canvas id="game-canvas" aria-label="G1073 - Fjord Inclinometer game canvas"></canvas>
+
+    <!-- Top minimal instrument bar (visible during gameplay) -->
+    <header id="hud-top" class="hud-top hidden" aria-live="polite">
+      <div class="hud-group">
+        <div class="hud-chip">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0000</span>
+        </div>
+        <div class="hud-chip">
+          <span class="hud-label">SECTOR</span>
+          <span id="hud-sector" class="hud-value">01</span>
+        </div>
+        <div class="hud-chip">
+          <span class="hud-label">READINGS</span>
+          <span id="hud-readings" class="hud-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-group-right">
+        <div class="hud-chip hud-chip-combo hidden" id="hud-combo-chip">
+          <span class="hud-label">CHAIN</span>
+          <span id="hud-combo" class="hud-value">x1</span>
+        </div>
+        <div class="hud-chip hud-meter">
+          <span class="hud-label">HULL</span>
+          <div class="meter-track"><div id="hull-fill" class="meter-fill hull-fill"></div></div>
+        </div>
+        <div class="hud-chip hud-meter">
+          <span class="hud-label">BALLAST</span>
+          <div class="meter-track"><div id="ballast-fill" class="meter-fill ballast-fill"></div></div>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle Audio">
+          <span id="mute-icon">♪</span>
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause (P / Esc)" aria-label="Pause Game">
+          <span>❚❚</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Touch / mouse controls (shown on touch devices or optional during play) -->
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Touch steering controls">
+      <button id="btn-left" class="ctrl-btn" type="button" aria-label="Tilt Port (Left)">◀</button>
+      <button id="btn-ballast" class="ctrl-btn ctrl-btn-ballast" type="button" aria-label="Engage Ballast Stabilizer">BALLAST</button>
+      <button id="btn-right" class="ctrl-btn" type="button" aria-label="Tilt Starboard (Right)">▶</button>
+    </div>
+
+    <!-- Title / Start Overlay -->
+    <section id="overlay-menu" class="overlay" role="dialog" aria-labelledby="title-heading">
+      <div class="overlay-card">
+        <div class="badge">G1073 · MARITIME SURVEY</div>
+        <h1 id="title-heading" class="game-title">Fjord Inclinometer</h1>
+        <p class="game-subtitle">
+          Balance your survey vessel across shifting glacial swells and hold the brass inclinometer inside the target band to log fjord beacons.
+        </p>
+
+        <div class="controls-grid">
+          <div class="control-item"><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd><span>Counter-tilt vessel</span></div>
+          <div class="control-item"><kbd>Space</kbd> / <kbd>Shift</kbd><span>Stabilizer ballast</span></div>
+          <div class="control-item"><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause expedition</span></div>
+        </div>
+
+        <div class="menu-stats">
+          <div><span class="stat-label">BEST SCORE</span><span id="menu-best-score" class="stat-val">0000</span></div>
+          <div><span class="stat-label">MAX SECTOR</span><span id="menu-best-sector" class="stat-val">01</span></div>
+        </div>
+
+        <button id="btn-start" class="primary-btn" type="button">Launch Survey</button>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay hidden" role="dialog" aria-labelledby="pause-heading">
+      <div class="overlay-card overlay-card-compact">
+        <div class="badge">EXPEDITION PAUSED</div>
+        <h2 id="pause-heading" class="overlay-title">Hold Steady</h2>
+        <div class="btn-row">
+          <button id="btn-resume" class="primary-btn" type="button">Resume</button>
+          <button id="btn-restart-pause" class="secondary-btn" type="button">Restart</button>
+          <button id="btn-menu-pause" class="secondary-btn" type="button">Title</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="overlay-gameover" class="overlay hidden" role="dialog" aria-labelledby="gameover-heading">
+      <div class="overlay-card overlay-card-compact">
+        <div class="badge badge-danger" id="gameover-reason">VESSEL CAPSIZED</div>
+        <h2 id="gameover-heading" class="overlay-title">Survey Interrupted</h2>
+
+        <div class="menu-stats menu-stats-3">
+          <div><span class="stat-label">SCORE</span><span id="go-score" class="stat-val">0000</span></div>
+          <div><span class="stat-label">SECTOR</span><span id="go-sector" class="stat-val">01</span></div>
+          <div><span class="stat-label">READINGS</span><span id="go-readings" class="stat-val">0</span></div>
+        </div>
+
+        <p id="go-new-best" class="new-best hidden">NEW SURVEY RECORD</p>
+
+        <div class="btn-row">
+          <button id="btn-retry" class="primary-btn" type="button">Retry Survey</button>
+          <button id="btn-menu-go" class="secondary-btn" type="button">Title</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Ordered ES-classic scripts so the game runs cleanly from file:// or any static server -->
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
