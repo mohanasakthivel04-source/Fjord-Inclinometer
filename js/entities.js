@@ -32,7 +32,9 @@ window.FjordEntities = (function () {
       // Movable ballast sled riding horizontally across the glacier-floe rail (-1 .. +1)
       sledPos: 0,
       sledVel: 0,
-      sledPuffTimer: 0
+      sledPuffTimer: 0,
+      // Instantaneous balance equilibrium angle driven by sled weight + waves + wind
+      eqTiltDeg: 0
     };
   }
 

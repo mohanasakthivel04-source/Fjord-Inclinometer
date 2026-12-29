@@ -1486,6 +1486,27 @@ window.FjordRenderer = (function () {
       ctx.stroke();
     }
 
+    // Subtle diamond marker showing live ballast equilibrium angle
+    const eqAngle = degToArc(Math.max(-maxAngle, Math.min(maxAngle, vessel.eqTiltDeg || 0)));
+    const eqR = radius - 11;
+    const eqX = Math.cos(eqAngle) * eqR;
+    const eqY = Math.sin(eqAngle) * eqR;
+    ctx.save();
+    ctx.translate(eqX, eqY);
+    ctx.rotate(eqAngle + Math.PI * 0.5);
+    ctx.fillStyle = CFG.COLORS.amber;
+    ctx.strokeStyle = "#11202c";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, -4.5);
+    ctx.lineTo(3.5, 0);
+    ctx.lineTo(0, 4.5);
+    ctx.lineTo(-3.5, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
     // Needle pointing to current vessel tilt
     const needleAngle = degToArc(vessel.tiltDeg);
     const needleColor = isDanger

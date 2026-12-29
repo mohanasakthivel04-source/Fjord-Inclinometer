@@ -16,11 +16,12 @@ window.FJORD_CONFIG = {
   SLED_ACCEL: 5.2,          // normalized rail units/s^2 from player input
   SLED_DRAG: 3.4,           // natural rail runner friction
   SLED_MAX_SPEED: 1.85,     // normalized rail units/s
-  SLED_TORQUE: 66,          // deg/s^2 tipping torque at full sled offset (±1)
+  MAX_SLED_EQ_DEG: 32,      // platform equilibrium tilt at full sled offset (±1)
+  SLED_TORQUE: 62,          // deg/s^2 tipping torque from sled weight offset
 
   // Vessel control & damping
-  CONTROL_TORQUE: 14,       // subtle direct trim torque layered with sled weight
-  RIGHTING_TORQUE: 18,      // passive keel stability toward wave slope
+  CONTROL_TORQUE: 12,       // subtle direct trim torque layered with sled weight
+  RIGHTING_TORQUE: 26,      // buoyancy spring restoring toward balance equilibrium
   ANGULAR_DAMPING: 2.35,    // natural water drag on roll velocity
   BALLAST_DAMPING: 6.4,     // extra roll damping when ballast engaged
   BALLAST_RIGHTING: 42,     // extra pull toward 0 deg when ballast engaged

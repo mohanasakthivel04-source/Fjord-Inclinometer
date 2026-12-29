@@ -190,14 +190,16 @@ window.FjordGame = function (canvas, ui) {
     // --- Movable Ballast Sled horizontal physics (-1 = port, +1 = starboard) ---
     let sledAccel = steerInput * CFG.SLED_ACCEL;
     // Slight gravity slide when the glacier-floe is tilted
-    sledAccel += Math.sin((vessel.tiltDeg * Math.PI) / 180) * 1.15;
+    sledAccel += Math.sin((vessel.tiltDeg * Math.PI) / 180) * 1.1;
     // Auto-centering magnetic assist while stabilizer ballast is engaged
     if (session.ballastActive) {
       sledAccel += -vessel.sledPos * 4.2;
     }
+    const prevSledVel = vessel.sledVel;
     const sledDrag = session.ballastActive ? CFG.SLED_DRAG * 1.7 : CFG.SLED_DRAG;
     vessel.sledVel += (sledAccel - vessel.sledVel * sledDrag) * dt;
     vessel.sledVel = Math.max(-CFG.SLED_MAX_SPEED, Math.min(CFG.SLED_MAX_SPEED, vessel.sledVel));
+    const netSledAccel = (vessel.sledVel - prevSledVel) / dt;
     vessel.sledPos += vessel.sledVel * dt;
 
     // Cushioned end-stop bumpers at ±1
@@ -220,16 +222,24 @@ window.FjordGame = function (canvas, ui) {
       vessel.sledPuffTimer = 0.07;
     }
 
-    // Weight-distribution torque from the ballast sled position
-    const sledTorque = vessel.sledPos * CFG.SLED_TORQUE;
-    const waveTorque = wave.slopeDeg * 1.35;
+    // --- Balance-driven equilibrium physics ---
+    // Center-of-mass equilibrium shifts continuously with ballast sled, wave slope & wind
+    const ballastEqDeg = vessel.sledPos * CFG.MAX_SLED_EQ_DEG;
+    const windEqDeg = session.windForce * 0.42;
+    const eqTiltDeg = Math.max(
+      -CFG.MAX_TILT_DEG,
+      Math.min(CFG.MAX_TILT_DEG, ballastEqDeg + wave.slopeDeg * 0.92 + windEqDeg)
+    );
+    vessel.eqTiltDeg = eqTiltDeg;
+
+    // Buoyancy restores the platform smoothly toward its live balance equilibrium
+    const rightingTorque = (eqTiltDeg - vessel.tiltDeg) * (CFG.RIGHTING_TORQUE / 11);
     const playerTorque = steerInput * CFG.CONTROL_TORQUE;
-    const keelTorque = -vessel.tiltDeg * (CFG.RIGHTING_TORQUE / 32);
     const ballastTorque = session.ballastActive ? -vessel.tiltDeg * (CFG.BALLAST_RIGHTING / 22) : 0;
     const damping = session.ballastActive ? CFG.BALLAST_DAMPING : CFG.ANGULAR_DAMPING;
 
     const angularAcc =
-      sledTorque + playerTorque + waveTorque + session.windForce + keelTorque + ballastTorque - vessel.angularVel * damping;
+      rightingTorque + playerTorque + ballastTorque - vessel.angularVel * damping;
 
     vessel.angularAcc = angularAcc;
     vessel.angularVel += angularAcc * dt;
@@ -238,13 +248,15 @@ window.FjordGame = function (canvas, ui) {
     vessel.bobY = Math.sin(session.time * 3.1) * 2.2;
     if (vessel.invulnTimer > 0) vessel.invulnTimer = Math.max(0, vessel.invulnTimer - dt);
 
-    // Damped gravity pendulum physics for the plumb-bob around the central pivot
+    // Continuous damped gravity pendulum physics for the plumb-bob
+    // Responds to both platform tilt acceleration and live ballast weight shift
     const angleRad = (vessel.plumbAngleDeg * Math.PI) / 180;
     const gravityRestore = -26 * Math.sin(angleRad) * (180 / Math.PI); // deg/s^2
-    const pivotInertia = -angularAcc * 0.55; // expressive inertial kick from platform tilt changes
-    const subtleWind = session.windForce * 0.12;
-    const plumbDamping = session.ballastActive ? 4.2 : 2.35;
-    const plumbAcc = gravityRestore + pivotInertia + subtleWind - vessel.plumbVel * plumbDamping;
+    const pivotInertia = -angularAcc * 0.58; // inertial kick from platform tilt changes
+    const weightShiftKick = -netSledAccel * 3.2; // continuous response to moving ballast mass
+    const subtleWind = session.windForce * 0.14;
+    const plumbDamping = session.ballastActive ? 4.2 : 2.25;
+    const plumbAcc = gravityRestore + pivotInertia + weightShiftKick + subtleWind - vessel.plumbVel * plumbDamping;
     vessel.plumbVel += plumbAcc * dt;
     vessel.plumbAngleDeg += vessel.plumbVel * dt;
     // Clamp to avoid unrealistic wrap-around relative to the scale frame
