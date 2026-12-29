@@ -27,9 +27,9 @@ window.FjordState = (function () {
 
   function createInputState() {
     return {
-      left: false,
-      right: false,
-      ballast: false,
+      leftKeys: new Set(),
+      rightKeys: new Set(),
+      ballastKeys: new Set(),
       touchLeft: false,
       touchRight: false,
       touchBallast: false

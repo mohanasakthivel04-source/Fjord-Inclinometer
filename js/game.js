@@ -71,7 +71,17 @@ window.FjordGame = function (canvas, ui) {
     }
   }
 
+  function clearInputs() {
+    input.leftKeys.clear();
+    input.rightKeys.clear();
+    input.ballastKeys.clear();
+    input.touchLeft = false;
+    input.touchRight = false;
+    input.touchBallast = false;
+  }
+
   function triggerGameOver(reason) {
+    clearInputs();
     session.mode = "gameover";
     session.gameoverReason = reason;
     session.screenShake = 10;
@@ -163,9 +173,10 @@ window.FjordGame = function (canvas, ui) {
     const waterY = layout.waterY;
     const wave = ENT.sampleWave(vesselX, session.worldX, session.time, session.waveAmp, session.waveSpeed);
 
-    const steerInput =
-      (input.right || input.touchRight ? 1 : 0) - (input.left || input.touchLeft ? 1 : 0);
-    const wantsBallast = input.ballast || input.touchBallast;
+    const moveLeft = input.leftKeys.size > 0 || input.touchLeft;
+    const moveRight = input.rightKeys.size > 0 || input.touchRight;
+    const steerInput = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+    const wantsBallast = input.ballastKeys.size > 0 || input.touchBallast;
 
     if (wantsBallast && session.ballast > 1) {
       if (!session.ballastActive) AUDIO.playBallast();
@@ -458,14 +469,17 @@ window.FjordGame = function (canvas, ui) {
     },
     togglePause: function () {
       if (session.mode === "playing") {
+        clearInputs();
         session.mode = "paused";
         if (ui.onModeChange) ui.onModeChange("paused", session);
       } else if (session.mode === "paused") {
+        clearInputs();
         session.mode = "playing";
         if (ui.onModeChange) ui.onModeChange("playing", session);
       }
     },
     returnToMenu: function () {
+      clearInputs();
       session = STATE.createSession();
       session.mode = "menu";
       resetEntities();
@@ -473,15 +487,23 @@ window.FjordGame = function (canvas, ui) {
       if (ui.onModeChange) ui.onModeChange("menu", session);
     },
     setKey: function (code, down) {
-      if (code === "ArrowLeft" || code === "KeyA") input.left = down;
-      if (code === "ArrowRight" || code === "KeyD") input.right = down;
-      if (code === "Space" || code === "ShiftLeft" || code === "ShiftRight") input.ballast = down;
+      if (code === "ArrowLeft" || code === "KeyA") {
+        if (down) input.leftKeys.add(code);
+        else input.leftKeys.delete(code);
+      } else if (code === "ArrowRight" || code === "KeyD") {
+        if (down) input.rightKeys.add(code);
+        else input.rightKeys.delete(code);
+      } else if (code === "Space" || code === "ShiftLeft" || code === "ShiftRight") {
+        if (down) input.ballastKeys.add(code);
+        else input.ballastKeys.delete(code);
+      }
     },
     setTouch: function (control, down) {
-      if (control === "left") input.touchLeft = down;
-      if (control === "right") input.touchRight = down;
-      if (control === "ballast") input.touchBallast = down;
+      if (control === "left") input.touchLeft = Boolean(down);
+      if (control === "right") input.touchRight = Boolean(down);
+      if (control === "ballast") input.touchBallast = Boolean(down);
     },
+    clearInputs: clearInputs,
     getSession: function () {
       return session;
     }

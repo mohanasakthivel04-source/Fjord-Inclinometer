@@ -117,57 +117,147 @@
     muteIcon.textContent = muted ? "×" : "♪";
   });
 
+  // Helper to resolve keyboard event to canonical code (supports e.code and e.key fallback)
+  function normalizeKeyCode(e) {
+    const code = e.code;
+    if (
+      code === "ArrowLeft" || code === "KeyA" ||
+      code === "ArrowRight" || code === "KeyD" ||
+      code === "Space" || code === "ShiftLeft" || code === "ShiftRight" ||
+      code === "KeyP" || code === "Escape" || code === "KeyM" || code === "Enter"
+    ) {
+      return code;
+    }
+    const k = (e.key || "").toLowerCase();
+    if (k === "a") return "KeyA";
+    if (k === "d") return "KeyD";
+    if (k === "arrowleft" || k === "left") return "ArrowLeft";
+    if (k === "arrowright" || k === "right") return "ArrowRight";
+    if (k === " ") return "Space";
+    if (k === "shift") return "ShiftLeft";
+    if (k === "p") return "KeyP";
+    if (k === "escape") return "Escape";
+    if (k === "m") return "KeyM";
+    if (k === "enter") return "Enter";
+    return "";
+  }
+
+  function resetTouchVisuals() {
+    const ids = ["btn-left", "btn-right", "btn-ballast"];
+    for (let i = 0; i < ids.length; i++) {
+      const el = document.getElementById(ids[i]);
+      if (el) el.classList.remove("active");
+    }
+  }
+
   // Keyboard bindings
   window.addEventListener("keydown", function (e) {
-    if (
-      e.code === "ArrowLeft" ||
-      e.code === "ArrowRight" ||
-      e.code === "Space"
-    ) {
+    const code = normalizeKeyCode(e);
+    if (!code) return;
+
+    if (code === "ArrowLeft" || code === "ArrowRight" || code === "Space") {
       e.preventDefault();
     }
 
-    if (e.code === "KeyP" || e.code === "Escape") {
-      game.togglePause();
+    if (e.repeat && (code === "KeyP" || code === "Escape" || code === "KeyM" || code === "Enter")) {
       return;
     }
 
-    if (e.code === "KeyM") {
+    if (code === "KeyP" || code === "Escape") {
+      game.togglePause();
+      resetTouchVisuals();
+      return;
+    }
+
+    if (code === "KeyM") {
       const muted = window.FjordAudio.toggleMute();
       muteIcon.textContent = muted ? "×" : "♪";
       return;
     }
 
-    if (e.code === "Enter" && game.getSession().mode !== "playing") {
+    if (code === "Enter" && game.getSession().mode !== "playing") {
       game.startNewGame();
       return;
     }
 
-    game.setKey(e.code, true);
+    game.setKey(code, true);
+    if (code === "ArrowLeft" || code === "KeyA") {
+      const el = document.getElementById("btn-left");
+      if (el) el.classList.add("active");
+    } else if (code === "ArrowRight" || code === "KeyD") {
+      const el = document.getElementById("btn-right");
+      if (el) el.classList.add("active");
+    } else if (code === "Space" || code === "ShiftLeft" || code === "ShiftRight") {
+      const el = document.getElementById("btn-ballast");
+      if (el) el.classList.add("active");
+    }
   });
 
   window.addEventListener("keyup", function (e) {
-    game.setKey(e.code, false);
+    const code = normalizeKeyCode(e);
+    if (!code) return;
+    game.setKey(code, false);
+    if (code === "ArrowLeft" || code === "KeyA") {
+      const el = document.getElementById("btn-left");
+      if (el) el.classList.remove("active");
+    } else if (code === "ArrowRight" || code === "KeyD") {
+      const el = document.getElementById("btn-right");
+      if (el) el.classList.remove("active");
+    } else if (code === "Space" || code === "ShiftLeft" || code === "ShiftRight") {
+      const el = document.getElementById("btn-ballast");
+      if (el) el.classList.remove("active");
+    }
   });
 
-  // Touch / pointer bindings
+  // Stuck-key & stuck-touch protection on blur / tab switch
+  function handleFocusLoss() {
+    game.clearInputs();
+    resetTouchVisuals();
+  }
+  window.addEventListener("blur", handleFocusLoss);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) handleFocusLoss();
+  });
+
+  // Multi-touch safe pointer bindings for mobile / tablet controls
   function bindTouchButton(id, control) {
     const el = document.getElementById(id);
     if (!el) return;
+    const activePointers = new Set();
+
     const press = function (e) {
       e.preventDefault();
+      window.FjordAudio.unlock();
+      activePointers.add(e.pointerId);
+      if (el.setPointerCapture) {
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      }
       el.classList.add("active");
       game.setTouch(control, true);
     };
+
     const release = function (e) {
       e.preventDefault();
-      el.classList.remove("active");
-      game.setTouch(control, false);
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) {
+        el.classList.remove("active");
+        game.setTouch(control, false);
+      }
     };
+
     el.addEventListener("pointerdown", press);
     el.addEventListener("pointerup", release);
-    el.addEventListener("pointerleave", release);
     el.addEventListener("pointercancel", release);
+    el.addEventListener("lostpointercapture", function () {
+      activePointers.clear();
+      el.classList.remove("active");
+      game.setTouch(control, false);
+    });
+    el.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+    });
   }
 
   bindTouchButton("btn-left", "left");
