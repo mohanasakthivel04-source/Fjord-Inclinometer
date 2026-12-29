@@ -491,6 +491,16 @@ window.FjordGame = function (canvas, ui) {
       }
     }
 
+    // Level 2 ("Boreal Narrows") heightened switchbacks, narrower channel & livelier icebergs
+    const isLevel2 = session.sector === 2;
+    if (isLevel2) {
+      session.routeNarrow = Math.max(session.routeNarrow, 0.52 + 0.16 * Math.sin(session.routePhase * 1.1));
+      session.routeBankDeg *= 1.38;
+      session.waveAmp = Math.max(session.waveAmp, 21);
+      session.waveSpeed = Math.max(session.waveSpeed, 1.72);
+      session.windTarget *= 1.25;
+    }
+
     // --- Dynamic Glacier-Calving Event (warning rumble -> calved iceberg enters route) ---
     if (session.calvingWarnTimer > 0) {
       session.calvingWarnTimer = Math.max(0, session.calvingWarnTimer - dt);
@@ -523,8 +533,16 @@ window.FjordGame = function (canvas, ui) {
     // Spawn glacial ice floe & iceberg obstacles
     session.nextHazardDist -= scrollSpeed * dt;
     if (session.nextHazardDist <= 0) {
-      hazards.push(ENT.createHazard(width + 120, session.sector));
-      session.nextHazardDist = Math.max(360, 620 - (session.sector - 1) * 28) + Math.random() * 210;
+      const hz = ENT.createHazard(width + 120, session.sector);
+      if (isLevel2 && Math.random() < 0.65) {
+        hz.kind = "iceberg";
+        hz.width = Math.max(hz.width, 50 + Math.random() * 18);
+        hz.height = Math.max(hz.height, 40 + Math.random() * 14);
+        hz.damage = 24;
+        hz.surgeAmp = Math.max(hz.surgeAmp, 16);
+      }
+      hazards.push(hz);
+      session.nextHazardDist = Math.max(360, 620 - (session.sector - 1) * 28) + Math.random() * (isLevel2 ? 150 : 210);
     }
 
     // Track nearest upcoming beacon for the inclinometer's green target band
