@@ -29,10 +29,13 @@ window.FJORD_CONFIG = {
   CONTROL_TORQUE: 12,       // subtle direct trim torque layered with sled weight
   RIGHTING_TORQUE: 26,      // buoyancy spring restoring toward balance equilibrium
   ANGULAR_DAMPING: 2.35,    // natural water drag on roll velocity
-  BALLAST_DAMPING: 6.4,     // extra roll damping when ballast engaged
-  BALLAST_RIGHTING: 42,     // extra pull toward 0 deg when ballast engaged
-  BALLAST_DRAIN: 36,        // % per second while active
-  BALLAST_REGEN: 16,        // % per second while inactive
+  // SPACE-key dampener ability
+  DAMPENER_DURATION: 2.2,   // seconds of strong stabilization
+  DAMPENER_COOLDOWN: 6.5,   // seconds cooldown after activation
+  BALLAST_DAMPING: 7.8,     // extra roll damping when dampener active
+  BALLAST_RIGHTING: 48,     // extra pull toward 0 deg when dampener active
+  BALLAST_DRAIN: 36,        // legacy meter drain (kept for compatibility)
+  BALLAST_REGEN: 16,
 
   // Hull & scoring
   MAX_HULL: 100,

@@ -15,6 +15,7 @@
   const hudCombo = document.getElementById("hud-combo");
   const hullFill = document.getElementById("hull-fill");
   const ballastFill = document.getElementById("ballast-fill");
+  const hudDampenerState = document.getElementById("hud-dampener-state");
   const hudStabilityChip = document.getElementById("hud-stability-chip");
   const hudStabilityPct = document.getElementById("hud-stability-pct");
   const stabilityFill = document.getElementById("stability-fill");
@@ -80,6 +81,21 @@
     hudStabilityChip.classList.add(stabClass);
 
     ballastFill.style.width = `${Math.max(0, Math.min(100, session.ballast))}%`;
+    if (hudDampenerState) {
+      if (session.ballastActive) {
+        hudDampenerState.textContent = `${session.dampenerTimer.toFixed(1)}s`;
+        hudDampenerState.style.color = "#fff0bf";
+        ballastFill.style.background = "linear-gradient(90deg, #3fb8a8, #7ee0c6)";
+      } else if (session.dampenerCooldown > 0) {
+        hudDampenerState.textContent = `${Math.ceil(session.dampenerCooldown)}s`;
+        hudDampenerState.style.color = "#9fb8c7";
+        ballastFill.style.background = "linear-gradient(90deg, #647d8c, #9fb8c7)";
+      } else {
+        hudDampenerState.textContent = "READY";
+        hudDampenerState.style.color = "#7ee0c6";
+        ballastFill.style.background = "linear-gradient(90deg, #c99d55, #f2cf8d)";
+      }
+    }
     menuBestScore.textContent = padScore(session.bestScore);
     menuBestSector.textContent = padTwo(session.bestSector);
   }

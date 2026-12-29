@@ -242,13 +242,36 @@ window.FjordGame = function (canvas, ui) {
     const steerInput = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
     const wantsBallast = input.ballastKeys.size > 0 || input.touchBallast;
 
-    if (wantsBallast && session.ballast > 1) {
-      if (!session.ballastActive) AUDIO.playBallast();
-      session.ballastActive = true;
-      session.ballast = Math.max(0, session.ballast - CFG.BALLAST_DRAIN * dt);
+    // --- SPACE-key Dampener Ability (timed active stabilization + cooldown) ---
+    if (session.dampenerTimer > 0) {
+      session.dampenerTimer = Math.max(0, session.dampenerTimer - dt);
+    } else if (session.dampenerCooldown > 0) {
+      session.dampenerCooldown = Math.max(0, session.dampenerCooldown - dt);
+    }
+    if (session.dampenerPulse > 0) {
+      session.dampenerPulse = Math.max(0, session.dampenerPulse - dt * 1.9);
+    }
+
+    if (wantsBallast && session.dampenerTimer <= 0 && session.dampenerCooldown <= 0) {
+      session.dampenerTimer = CFG.DAMPENER_DURATION;
+      session.dampenerCooldown = CFG.DAMPENER_COOLDOWN;
+      session.dampenerPulse = 1.0;
+      session.flashColor = CFG.COLORS.tealBright;
+      session.flashAlpha = 0.12;
+      session.popups.push(
+        ENT.createPopup(vesselX, waterY + wave.offsetY - 104 * layout.entityScale, "DAMPENER ON", CFG.COLORS.tealBright)
+      );
+      spawnSprayBurst(vesselX, waterY + wave.offsetY - 60 * layout.entityScale, 10, CFG.COLORS.tealBright, 0.75);
+      AUDIO.playBallast();
+    }
+
+    session.ballastActive = session.dampenerTimer > 0;
+    if (session.ballastActive) {
+      session.ballast = Math.round((session.dampenerTimer / CFG.DAMPENER_DURATION) * 100);
+    } else if (session.dampenerCooldown > 0) {
+      session.ballast = Math.round((1 - session.dampenerCooldown / CFG.DAMPENER_COOLDOWN) * 100);
     } else {
-      session.ballastActive = false;
-      session.ballast = Math.min(100, session.ballast + CFG.BALLAST_REGEN * dt);
+      session.ballast = 100;
     }
 
     // --- Movable Ballast Sled horizontal physics (-1 = port, +1 = starboard) ---

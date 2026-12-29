@@ -50,6 +50,9 @@ window.FjordState = (function () {
       hull: CFG.MAX_HULL,
       ballast: 100,
       ballastActive: false,
+      dampenerTimer: 0,      // remaining active duration (s)
+      dampenerCooldown: 0,   // remaining cooldown (s)
+      dampenerPulse: 0,      // 0..1 expanding activation ring
       stabilityPct: 100,
       stabilityState: "STABLE", // STABLE | WARNING | CRITICAL
       bestScore: best.bestScore,

@@ -1053,6 +1053,18 @@ window.FjordRenderer = (function () {
       ctx.globalAlpha = 0.72;
     }
 
+    // Expanding stabilizer shockwave ring on SPACE dampener activation
+    if (session.dampenerPulse > 0.01) {
+      const p = 1 - session.dampenerPulse;
+      ctx.save();
+      ctx.strokeStyle = `rgba(126, 224, 198, ${session.dampenerPulse * 0.85})`;
+      ctx.lineWidth = 3.5 * session.dampenerPulse + 1;
+      ctx.beginPath();
+      ctx.arc(0, -82, 24 + p * 115, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Target-band lock aura around the rig
     if (vessel.inTargetBand) {
       ctx.strokeStyle = "rgba(126, 224, 198, 0.50)";
