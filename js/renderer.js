@@ -605,6 +605,197 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
+  function drawGlacierFloePlatform(ctx, layout, vessel, session, palette) {
+    const x = layout.width * layout.vesselXRatio;
+    const wave = ENT.sampleWave(x, session.worldX, session.time, session.waveAmp, session.waveSpeed);
+    const y = layout.waterY + wave.offsetY + vessel.bobY;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((vessel.tiltDeg * Math.PI) / 180);
+    ctx.scale(layout.entityScale, layout.entityScale);
+
+    // Invulnerability blink after ice strike
+    if (vessel.invulnTimer > 0 && Math.floor(vessel.invulnTimer * 16) % 2 === 0) {
+      ctx.globalAlpha = 0.72;
+    }
+
+    // Ballast stabilizer aura hugging the floe
+    if (session.ballastActive) {
+      const aura = ctx.createRadialGradient(0, 0, 18, 0, 0, 148);
+      aura.addColorStop(0, "rgba(242, 207, 141, 0.24)");
+      aura.addColorStop(1, "rgba(242, 207, 141, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 148, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 1. Submerged ice keel visible beneath the waterline
+    const keelGrad = ctx.createLinearGradient(0, 14, 0, 74);
+    keelGrad.addColorStop(0, "rgba(62, 166, 188, 0.56)");
+    keelGrad.addColorStop(0.55, "rgba(28, 102, 128, 0.34)");
+    keelGrad.addColorStop(1, "rgba(12, 48, 68, 0)");
+    ctx.fillStyle = keelGrad;
+    ctx.beginPath();
+    ctx.moveTo(-124, 14);
+    ctx.lineTo(126, 14);
+    ctx.lineTo(98, 48);
+    ctx.lineTo(44, 68);
+    ctx.lineTo(-18, 74);
+    ctx.lineTo(-76, 56);
+    ctx.lineTo(-110, 34);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2. Sculpted front ice cliff face (3D thickness)
+    const sideGrad = ctx.createLinearGradient(0, -10, 0, 30);
+    sideGrad.addColorStop(0, palette.glacierLight || "#d8f0f7");
+    sideGrad.addColorStop(0.32, palette.iceSide || "#7db7cb");
+    sideGrad.addColorStop(1, palette.glacierDeep || "#3c7288");
+    ctx.fillStyle = sideGrad;
+    ctx.beginPath();
+    ctx.moveTo(-136, -6);
+    ctx.lineTo(138, -6);
+    ctx.lineTo(130, 18);
+    ctx.lineTo(86, 28);
+    ctx.lineTo(24, 24);
+    ctx.lineTo(-34, 30);
+    ctx.lineTo(-92, 24);
+    ctx.lineTo(-128, 16);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Faceted crystalline ice planes along the vertical wall
+    ctx.save();
+    ctx.fillStyle = "rgba(232, 248, 255, 0.24)";
+    ctx.beginPath();
+    ctx.moveTo(-116, -6);
+    ctx.lineTo(-68, -6);
+    ctx.lineTo(-82, 25);
+    ctx.lineTo(-118, 17);
+    ctx.closePath();
+    ctx.moveTo(-14, -6);
+    ctx.lineTo(42, -6);
+    ctx.lineTo(28, 24);
+    ctx.lineTo(-26, 28);
+    ctx.closePath();
+    ctx.moveTo(82, -6);
+    ctx.lineTo(126, -6);
+    ctx.lineTo(118, 20);
+    ctx.lineTo(74, 27);
+    ctx.closePath();
+    ctx.fill();
+
+    // Deeper blue shadow facets between crystal planes
+    ctx.fillStyle = "rgba(18, 62, 84, 0.30)";
+    ctx.beginPath();
+    ctx.moveTo(-68, -6);
+    ctx.lineTo(-14, -6);
+    ctx.lineTo(-26, 28);
+    ctx.lineTo(-82, 25);
+    ctx.closePath();
+    ctx.moveTo(42, -6);
+    ctx.lineTo(82, -6);
+    ctx.lineTo(74, 27);
+    ctx.lineTo(28, 24);
+    ctx.closePath();
+    ctx.fill();
+
+    // Layered horizontal ice strata & diagonal fracture cracks
+    ctx.strokeStyle = "rgba(238, 250, 255, 0.42)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-128, 4);
+    ctx.lineTo(-42, 6);
+    ctx.lineTo(36, 3);
+    ctx.lineTo(128, 5);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(24, 78, 102, 0.45)";
+    ctx.lineWidth = 1.2;
+    const cracks = [
+      [-94, -5, -88, 11, -98, 20],
+      [-40, -5, -32, 9, -38, 22],
+      [16, -5, 22, 8, 14, 19],
+      [66, -5, 60, 10, 72, 21],
+      [104, -5, 98, 12]
+    ];
+    for (let i = 0; i < cracks.length; i++) {
+      const c = cracks[i];
+      ctx.beginPath();
+      ctx.moveTo(c[0], c[1]);
+      for (let j = 2; j < c.length; j += 2) {
+        ctx.lineTo(c[j], c[j + 1]);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 4. Flat bevelled snow-covered gameplay deck on top
+    const topGrad = ctx.createLinearGradient(0, -18, 0, -4);
+    topGrad.addColorStop(0, palette.snowCap || "#eef7fb");
+    topGrad.addColorStop(1, palette.iceTop || "#d8eef6");
+    ctx.fillStyle = topGrad;
+    ctx.beginPath();
+    ctx.moveTo(-136, -6);
+    ctx.lineTo(-118, -17);
+    ctx.lineTo(-56, -18);
+    ctx.lineTo(0, -16.5);
+    ctx.lineTo(62, -18);
+    ctx.lineTo(122, -16.5);
+    ctx.lineTo(138, -6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp sunlit lip highlight along the deck edge
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-135, -6);
+    ctx.lineTo(-52, -5.5);
+    ctx.lineTo(44, -6.2);
+    ctx.lineTo(137, -6);
+    ctx.stroke();
+
+    // Subtle snowdrift shading patches across the deck surface
+    ctx.fillStyle = "rgba(130, 178, 198, 0.24)";
+    ctx.beginPath();
+    ctx.ellipse(-78, -12, 26, 3.2, -0.04, 0, Math.PI * 2);
+    ctx.ellipse(68, -11.5, 30, 3.5, 0.03, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Embedded brass calibration markers at both ends of the floe deck
+    ctx.fillStyle = CFG.COLORS.brass;
+    ctx.fillRect(-108, -15.5, 6, 4);
+    ctx.fillRect(102, -15.5, 6, 4);
+    ctx.fillStyle = vessel.inTargetBand ? CFG.COLORS.tealBright : CFG.COLORS.brassBright;
+    ctx.beginPath();
+    ctx.arc(-105, -17, 2.2, 0, Math.PI * 2);
+    ctx.arc(105, -17, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Contact shadow right beneath the survey vessel / rig
+    ctx.fillStyle = "rgba(18, 48, 66, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(4, -15.5, 58, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated waterline foam collar hugging the floe edges
+    const ripple = Math.sin(session.time * 4.2) * 2.5;
+    ctx.strokeStyle = palette.foam || "rgba(235, 248, 252, 0.78)";
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-142 - ripple, 14);
+    ctx.quadraticCurveTo(-124, 10, -104, 14);
+    ctx.moveTo(106, 14);
+    ctx.quadraticCurveTo(126, 10, 144 + ripple, 14);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function drawVessel(ctx, layout, vessel, session) {
     const x = layout.width * layout.vesselXRatio;
     const wave = ENT.sampleWave(x, session.worldX, session.time, session.waveAmp, session.waveSpeed);
@@ -614,6 +805,8 @@ window.FjordRenderer = (function () {
     ctx.translate(x, y);
     ctx.rotate((vessel.tiltDeg * Math.PI) / 180);
     ctx.scale(layout.entityScale, layout.entityScale);
+    // Seat survey rig firmly on top of the glacier-floe snow deck
+    ctx.translate(0, -18);
 
     // Invulnerability blink after ice impact
     if (vessel.invulnTimer > 0 && Math.floor(vessel.invulnTimer * 16) % 2 === 0) {
@@ -1020,7 +1213,8 @@ window.FjordRenderer = (function () {
       drawHazard(ctx, hazards[i], layout, session);
     }
 
-    // Vessel
+    // Central floating glacier-floe platform & survey rig resting on top
+    drawGlacierFloePlatform(ctx, layout, vessel, session, palette);
     drawVessel(ctx, layout, vessel, session);
 
     // Animated glacial water foreground

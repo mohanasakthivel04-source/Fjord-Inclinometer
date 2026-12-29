@@ -191,11 +191,12 @@ window.FjordGame = function (canvas, ui) {
     vessel.bobY = Math.sin(session.time * 3.1) * 2.2;
     if (vessel.invulnTimer > 0) vessel.invulnTimer = Math.max(0, vessel.invulnTimer - dt);
 
-    // Spray off the hull in swells
+    // Spray off the glacier-floe flanks when rocking in swells
     vessel.splashTimer -= dt;
-    if (vessel.splashTimer <= 0 && (Math.abs(vessel.tiltDeg) > 12 || Math.abs(steerInput) > 0)) {
-      spawnSprayBurst(vesselX + (vessel.tiltDeg >= 0 ? 34 : -34), waterY + wave.offsetY + 2, 2, "rgba(220,242,248,0.65)", 0.55);
-      vessel.splashTimer = 0.09;
+    if (vessel.splashTimer <= 0 && (Math.abs(vessel.tiltDeg) > 10 || Math.abs(steerInput) > 0)) {
+      const flankOffset = (vessel.tiltDeg >= 0 ? 112 : -112) * layout.entityScale;
+      spawnSprayBurst(vesselX + flankOffset, waterY + wave.offsetY + 6, 3, "rgba(226,246,252,0.72)", 0.6);
+      vessel.splashTimer = 0.085;
     }
 
     // Over-tilt hull damage & warning
@@ -296,8 +297,8 @@ window.FjordGame = function (canvas, ui) {
       if (b.x < -120) beacons.splice(i, 1);
     }
 
-    // Update & collide hazards (scaled with entity proportions)
-    const hitRadius = (34 + 0) * layout.entityScale;
+    // Update & collide hazards (scaled with glacier-floe platform width)
+    const hitRadius = 92 * layout.entityScale;
     for (let i = hazards.length - 1; i >= 0; i--) {
       const hz = hazards[i];
       hz.x -= scrollSpeed * dt;
