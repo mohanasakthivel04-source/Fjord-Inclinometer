@@ -13,6 +13,9 @@
   const hudScore = document.getElementById("hud-score");
   const hudSector = document.getElementById("hud-sector");
   const hudReadings = document.getElementById("hud-readings");
+  const hudTimer = document.getElementById("hud-timer");
+  const hudTimerChip = document.getElementById("hud-timer-chip");
+  const hudMission = document.getElementById("hud-mission");
   const hudComboChip = document.getElementById("hud-combo-chip");
   const hudCombo = document.getElementById("hud-combo");
   const hullFill = document.getElementById("hull-fill");
@@ -52,6 +55,28 @@
     hudScore.textContent = padScore(session.score);
     hudSector.textContent = padTwo(session.sector);
     hudReadings.textContent = String(session.readings);
+
+    if (hudTimer) {
+      const t = Math.max(0, Math.ceil(session.survivalTimer != null ? session.survivalTimer : 75));
+      const mm = Math.floor(t / 60);
+      const ss = t % 60;
+      hudTimer.textContent = `${padTwo(mm)}:${padTwo(ss)}`;
+      hudTimer.style.color = t <= 15 ? "#ffb4ad" : "#eff4f6";
+      if (hudTimerChip) hudTimerChip.style.borderColor = t <= 15 ? "rgba(226, 100, 90, 0.85)" : "";
+    }
+
+    if (hudMission) {
+      if (session.missionStatus === "COMPLETE") {
+        hudMission.textContent = "COMPLETE ✓";
+        hudMission.style.color = "#7ee0c6";
+      } else if (session.missionStatus === "FAILED") {
+        hudMission.textContent = "FAILED";
+        hudMission.style.color = "#ffb4ad";
+      } else {
+        hudMission.textContent = `${session.missionProgress || 0}/${session.missionTarget || 5}`;
+        hudMission.style.color = "#f2cf8d";
+      }
+    }
 
     if (session.combo > 1) {
       hudComboChip.classList.remove("hidden");

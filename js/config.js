@@ -55,12 +55,12 @@ window.FJORD_CONFIG = {
 
   // Expedition levels for Level Selection interface
   LEVELS: [
-    { sector: 1, name: "Skagerrak Inlet", difficulty: "EASY", stars: 1, desc: "Calm dawn swell & gentle bends." },
-    { sector: 2, name: "Boreal Narrows", difficulty: "MODERATE", stars: 2, desc: "Shifting winds & heavier cargo." },
-    { sector: 3, name: "Alpenglow Sound", difficulty: "MODERATE", stars: 3, desc: "Steeper banks & drifting floes." },
-    { sector: 4, name: "Aurora Channel", difficulty: "HARD", stars: 3, desc: "Night visibility & active calving." },
-    { sector: 5, name: "Glacier Gorge", difficulty: "EXPERT", stars: 4, desc: "Tight cliffs & strong cross-gusts." },
-    { sector: 6, name: "Svalbard Abyss", difficulty: "EXTREME", stars: 5, desc: "Relentless swells & heavy ice." }
+    { sector: 1, name: "Skagerrak Inlet", difficulty: "EASY", stars: 1, timeLimit: 75, targetReadings: 5, desc: "Calm dawn swell & gentle bends." },
+    { sector: 2, name: "Boreal Narrows", difficulty: "MODERATE", stars: 2, timeLimit: 90, targetReadings: 6, desc: "Shifting winds & heavier cargo." },
+    { sector: 3, name: "Alpenglow Sound", difficulty: "MODERATE", stars: 3, timeLimit: 95, targetReadings: 7, desc: "Steeper banks & drifting floes." },
+    { sector: 4, name: "Aurora Channel", difficulty: "HARD", stars: 3, timeLimit: 105, targetReadings: 8, desc: "Night visibility & active calving." },
+    { sector: 5, name: "Glacier Gorge", difficulty: "EXPERT", stars: 4, timeLimit: 115, targetReadings: 9, desc: "Tight cliffs & strong cross-gusts." },
+    { sector: 6, name: "Svalbard Abyss", difficulty: "EXTREME", stars: 5, timeLimit: 120, targetReadings: 10, desc: "Relentless swells & heavy ice." }
   ],
 
   // World scroll & spawning

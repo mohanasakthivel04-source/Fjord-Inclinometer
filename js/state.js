@@ -57,6 +57,10 @@ window.FjordState = (function () {
       dampenerTimer: 0,      // remaining active duration (s)
       dampenerCooldown: 0,   // remaining cooldown (s)
       dampenerPulse: 0,      // 0..1 expanding activation ring
+      survivalTimer: 75,     // remaining time in seconds
+      missionTarget: 5,      // readings required for current level objective
+      missionProgress: 0,    // readings completed in current level
+      missionStatus: "ACTIVE", // ACTIVE | COMPLETE | FAILED
       stabilityPct: 100,
       stabilityState: "STABLE", // STABLE | WARNING | CRITICAL
       bestScore: best.bestScore,

@@ -186,6 +186,16 @@ window.FjordGame = function (canvas, ui) {
     session.worldX += scrollSpeed * dt;
     session.score += dt * 8 * session.combo;
 
+    // --- Survival Timer & Mission Objective ---
+    if (session.missionStatus === "ACTIVE") {
+      session.survivalTimer = Math.max(0, session.survivalTimer - dt);
+      if (session.survivalTimer <= 0) {
+        session.missionStatus = "FAILED";
+        triggerGameOver("TIME EXPIRED");
+        return;
+      }
+    }
+
     // --- Winding fjord route profile & smooth gradual difficulty ramp ---
     const difficulty = Math.min(1, (session.sector - 1) * 0.16);
     const smoothDiff = difficulty * difficulty * (3 - 2 * difficulty); // smoothstep
@@ -573,6 +583,14 @@ window.FjordGame = function (canvas, ui) {
         if (err <= b.bandHalf) {
           b.scored = true;
           session.readings += 1;
+          session.missionProgress += 1;
+          if (session.missionStatus === "ACTIVE" && session.missionProgress >= session.missionTarget) {
+            session.missionStatus = "COMPLETE";
+            session.popups.push(
+              ENT.createPopup(vesselX, waterY + wave.offsetY - 116 * layout.entityScale, "OBJECTIVE COMPLETE!", CFG.COLORS.tealBright)
+            );
+            AUDIO.playSectorUp();
+          }
           session.combo = Math.min(8, session.combo + 1);
           session.bestCombo = Math.max(session.bestCombo, session.combo);
           const pts = 100 * session.combo;
@@ -734,8 +752,13 @@ window.FjordGame = function (canvas, ui) {
       AUDIO.playStart();
       session = STATE.createSession();
       const chosenSector = Math.max(1, Number(startSector) || 1);
+      const lvlCfg = (CFG.LEVELS || []).find(function (l) { return l.sector === chosenSector; });
       session.sector = chosenSector;
       session.readings = (chosenSector - 1) * CFG.READINGS_PER_SECTOR;
+      session.survivalTimer = lvlCfg ? lvlCfg.timeLimit : 90;
+      session.missionTarget = lvlCfg ? lvlCfg.targetReadings : CFG.READINGS_PER_SECTOR;
+      session.missionProgress = 0;
+      session.missionStatus = "ACTIVE";
       session.mode = "playing";
       session.sectorBannerTimer = 2.0;
       resetEntities();
