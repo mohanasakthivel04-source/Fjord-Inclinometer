@@ -85,6 +85,8 @@ window.FjordState = (function () {
       // Spawners
       nextBeaconDist: 260,
       nextHazardDist: 520,
+      calvingTimer: 14,      // seconds until next glacier-calving event
+      calvingWarnTimer: 0,   // active warning countdown before iceberg drops
 
       // Floating callouts
       popups: []

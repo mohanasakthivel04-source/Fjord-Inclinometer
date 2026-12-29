@@ -468,6 +468,35 @@ window.FjordGame = function (canvas, ui) {
       session.nextBeaconDist = Math.max(330, 470 - (session.sector - 1) * 14) + Math.random() * 110;
     }
 
+    // --- Dynamic Glacier-Calving Event (warning rumble -> calved iceberg enters route) ---
+    if (session.calvingWarnTimer > 0) {
+      session.calvingWarnTimer = Math.max(0, session.calvingWarnTimer - dt);
+      session.screenShake = Math.max(session.screenShake, 2.2);
+      if (session.calvingWarnTimer === 0) {
+        const calved = ENT.createHazard(width + 85, Math.max(3, session.sector));
+        calved.kind = "iceberg";
+        calved.width = 64 + Math.random() * 20;
+        calved.height = 50 + Math.random() * 14;
+        calved.damage = 28;
+        hazards.push(calved);
+        spawnSprayBurst(width - 28, waterY, 22, "#e4f6fc", 1.25);
+        session.flashColor = "#d8f0f7";
+        session.flashAlpha = 0.14;
+        session.screenShake = 6.5;
+        AUDIO.playHit();
+        session.calvingTimer = Math.max(10, 18 - (session.sector - 1) * 1.1) + Math.random() * 5;
+      }
+    } else {
+      session.calvingTimer -= dt;
+      if (session.calvingTimer <= 0) {
+        session.calvingWarnTimer = 2.2;
+        session.popups.push(
+          ENT.createPopup(width * 0.56, waterY - 120, "▲ GLACIER CALVING", CFG.COLORS.amber)
+        );
+        AUDIO.playWarn();
+      }
+    }
+
     // Spawn glacial ice floe & iceberg obstacles
     session.nextHazardDist -= scrollSpeed * dt;
     if (session.nextHazardDist <= 0) {
