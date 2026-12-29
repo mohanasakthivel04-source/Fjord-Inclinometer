@@ -57,13 +57,36 @@ window.FjordEntities = (function () {
   function createAtmosphere(count) {
     const list = [];
     for (let i = 0; i < count; i++) {
+      const layer = i % 3; // 0 = far, 1 = mid, 2 = near
       list.push({
         x: Math.random(),
-        y: Math.random() * 0.78,
-        r: 0.9 + Math.random() * 1.9,
-        vx: -0.012 - Math.random() * 0.025,
-        vy: 0.008 + Math.random() * 0.02,
-        alpha: 0.25 + Math.random() * 0.45
+        y: Math.random() * 0.88,
+        r: layer === 0 ? 0.7 + Math.random() * 0.8 : layer === 1 ? 1.2 + Math.random() * 1.1 : 1.9 + Math.random() * 1.5,
+        vx: -(0.008 + layer * 0.011) - Math.random() * 0.012,
+        vy: (0.012 + layer * 0.016) + Math.random() * 0.014,
+        swayAmp: 0.004 + layer * 0.006,
+        swayFreq: 0.9 + Math.random() * 1.4,
+        phase: Math.random() * Math.PI * 2,
+        alpha: layer === 0 ? 0.22 + Math.random() * 0.18 : layer === 1 ? 0.36 + Math.random() * 0.22 : 0.52 + Math.random() * 0.28,
+        layer: layer
+      });
+    }
+    return list;
+  }
+
+  function createFloatingIceParticles(count) {
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      list.push({
+        x: Math.random(),
+        depth: 0.06 + Math.random() * 0.78, // 0 near waterline, 1 deeper foreground
+        w: 3 + Math.random() * 8,
+        h: 1.5 + Math.random() * 3.5,
+        speed: 0.018 + Math.random() * 0.028,
+        rot: (Math.random() - 0.5) * 0.5,
+        rotSpeed: (Math.random() - 0.5) * 0.35,
+        shimmerPhase: Math.random() * Math.PI * 2,
+        alpha: 0.22 + Math.random() * 0.38
       });
     }
     return list;
@@ -100,6 +123,7 @@ window.FjordEntities = (function () {
     createBeacon: createBeacon,
     createHazard: createHazard,
     createAtmosphere: createAtmosphere,
+    createFloatingIceParticles: createFloatingIceParticles,
     createSpray: createSpray,
     createPopup: createPopup
   };

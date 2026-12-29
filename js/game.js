@@ -22,7 +22,8 @@ window.FjordGame = function (canvas, ui) {
   let beacons = [];
   let hazards = [];
   let sprays = [];
-  let atmosphere = ENT.createAtmosphere(48);
+  let atmosphere = ENT.createAtmosphere(72);
+  let iceParticles = ENT.createFloatingIceParticles(28);
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -91,13 +92,26 @@ window.FjordGame = function (canvas, ui) {
   function updateAtmosphere(dt) {
     for (let i = 0; i < atmosphere.length; i++) {
       const m = atmosphere[i];
-      m.x += (m.vx - session.windForce * 0.0012) * dt;
+      const sway = Math.sin(session.time * m.swayFreq + m.phase) * m.swayAmp;
+      const windPush = session.windForce * (0.0008 + m.layer * 0.0006);
+      m.x += (m.vx + sway - windPush) * dt;
       m.y += m.vy * dt;
-      if (m.x < -0.02) m.x = 1.02;
-      if (m.x > 1.02) m.x = -0.02;
-      if (m.y > 0.78) {
-        m.y = -0.02;
+      if (m.x < -0.03) m.x = 1.03;
+      if (m.x > 1.03) m.x = -0.03;
+      if (m.y > 0.90) {
+        m.y = -0.03;
         m.x = Math.random();
+      }
+    }
+
+    const scrollRatio = (session.mode === "playing" ? 1 : 0.35);
+    for (let i = 0; i < iceParticles.length; i++) {
+      const ip = iceParticles[i];
+      ip.x -= ip.speed * (0.65 + ip.depth * 0.9) * scrollRatio * dt;
+      ip.rot += ip.rotSpeed * dt;
+      if (ip.x < -0.04) {
+        ip.x = 1.04;
+        ip.depth = 0.06 + Math.random() * 0.78;
       }
     }
   }
@@ -351,7 +365,7 @@ window.FjordGame = function (canvas, ui) {
       accumulator -= CFG.FIXED_DT;
     }
 
-    RENDERER.render(ctx, layout, session, vessel, beacons, hazards, atmosphere, sprays);
+    RENDERER.render(ctx, layout, session, vessel, beacons, hazards, atmosphere, sprays, iceParticles);
     rafId = window.requestAnimationFrame(frame);
   }
 

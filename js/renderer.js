@@ -76,18 +76,36 @@ window.FjordRenderer = (function () {
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // Soft high-altitude Arctic cirrus clouds
+    // Drifting multi-puff Arctic clouds across two parallax layers
     ctx.save();
-    ctx.fillStyle = palette.cloudColor || "rgba(232, 243, 248, 0.2)";
-    for (let i = 0; i < 4; i++) {
-      const span = w + 320;
-      const cx = ((i * span * 0.29 - time * (3.5 + i * 0.7)) % span + span) % span - 160;
-      const cy = waterY * (0.14 + (i % 3) * 0.09);
-      const cw = 150 + i * 32;
-      const ch = 10 + (i % 2) * 5;
+    const cloudDefs = [
+      { seed: 0.08, y: 0.13, scale: 1.05, speed: 5.5, alpha: 0.85 },
+      { seed: 0.34, y: 0.22, scale: 0.82, speed: 3.4, alpha: 0.65 },
+      { seed: 0.57, y: 0.11, scale: 1.25, speed: 6.2, alpha: 0.90 },
+      { seed: 0.78, y: 0.27, scale: 0.74, speed: 2.8, alpha: 0.55 },
+      { seed: 0.92, y: 0.17, scale: 0.96, speed: 4.4, alpha: 0.72 }
+    ];
+    for (let i = 0; i < cloudDefs.length; i++) {
+      const c = cloudDefs[i];
+      const span = w + 380;
+      const cx = ((c.seed * span - time * c.speed) % span + span) % span - 190;
+      const cy = waterY * c.y;
+      const s = c.scale;
+
+      ctx.globalAlpha = c.alpha;
+      ctx.fillStyle = palette.cloudColor || "rgba(232, 243, 248, 0.22)";
       ctx.beginPath();
-      ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx + cw * 0.35, cy + 4, cw * 0.55, ch * 0.75, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, 74 * s, 14 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - 42 * s, cy + 4 * s, 44 * s, 10 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 38 * s, cy + 3 * s, 52 * s, 11 * s, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - 8 * s, cy - 8 * s, 38 * s, 11 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle sunlit underside edge
+      ctx.globalAlpha = c.alpha * 0.35;
+      ctx.fillStyle = palette.sunColor || "#fff4d9";
+      ctx.beginPath();
+      ctx.ellipse(cx + 6 * s, cy + 9 * s, 56 * s, 4 * s, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -372,7 +390,7 @@ window.FjordRenderer = (function () {
     ctx.fillStyle = waterGrad;
     ctx.fill(path);
 
-    // Subtle polar sky shimmer reflection on the icy surface
+    // Subtle polar sky & sun shimmer reflection ribbons on the icy surface
     ctx.save();
     ctx.clip(path);
     const reflGrad = ctx.createLinearGradient(w * 0.72, waterY, w * 0.72, h);
@@ -380,6 +398,33 @@ window.FjordRenderer = (function () {
     reflGrad.addColorStop(1, "rgba(218, 240, 248, 0)");
     ctx.fillStyle = reflGrad;
     ctx.fillRect(0, waterY - 30, w, h - waterY + 30);
+
+    // Dancing sun/moon reflection column broken by fjord ripples
+    const sunReflX = w * 0.72;
+    ctx.fillStyle = palette.sunColor || "#fff4d9";
+    for (let i = 0; i < 8; i++) {
+      const ry = waterY + 12 + i * ((h - waterY) * 0.09);
+      const rw = (22 + i * 9) + Math.sin(session.time * 2.4 + i * 1.1) * 10;
+      const rx = sunReflX + Math.sin(session.time * 1.6 + i * 0.9) * (6 + i * 2);
+      ctx.globalAlpha = Math.max(0.025, 0.14 - i * 0.014);
+      ctx.beginPath();
+      ctx.ellipse(rx, ry, rw, 2.6 + i * 0.35, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle aurora reflection wash in dusk/night sectors
+    if (palette.aurora > 0) {
+      ctx.fillStyle = "rgba(86, 232, 188, 0.08)";
+      ctx.globalAlpha = palette.aurora * (0.65 + 0.35 * Math.sin(session.time * 1.2));
+      for (let i = 0; i < 4; i++) {
+        const ry = waterY + 24 + i * 32;
+        const rx = w * (0.28 + i * 0.14) + Math.sin(session.time * 0.8 + i) * 32;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, 110, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
 
     // Drifting translucent ice plates / frozen water patches
     const floeSpan = w + 260;
@@ -674,16 +719,65 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
+  function drawFloatingIceParticles(ctx, iceParticles, layout, session, palette) {
+    if (!iceParticles || !iceParticles.length) return;
+    const w = layout.width;
+    const h = layout.height;
+    const waterY = layout.waterY;
+    const waterDepth = h - waterY;
+
+    ctx.save();
+    for (let i = 0; i < iceParticles.length; i++) {
+      const ip = iceParticles[i];
+      const px = ip.x * w;
+      const wave = ENT.sampleWave(px, session.worldX, session.time, session.waveAmp, session.waveSpeed);
+      const py = waterY + 8 + ip.depth * waterDepth + wave.offsetY * (0.65 - ip.depth * 0.35);
+      const shimmer = 0.72 + 0.28 * Math.sin(session.time * 2.2 + ip.shimmerPhase);
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ip.rot + Math.sin(session.time * 1.4 + ip.shimmerPhase) * 0.12);
+      ctx.globalAlpha = ip.alpha * shimmer;
+      ctx.fillStyle = palette.iceTop || "#eaf7fb";
+
+      // Small crystalline ice shard polygon
+      const hw = ip.w * 0.5;
+      const hh = ip.h * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(-hw, 0);
+      ctx.lineTo(-hw * 0.3, -hh);
+      ctx.lineTo(hw, -hh * 0.45);
+      ctx.lineTo(hw * 0.45, hh);
+      ctx.lineTo(-hw * 0.65, hh * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function drawParticles(ctx, atmosphere, sprays, w, h) {
-    // Snow / mist motes
+    // Multi-depth animated snowfall
     ctx.save();
     for (let i = 0; i < atmosphere.length; i++) {
       const m = atmosphere[i];
-      ctx.fillStyle = `rgba(235, 246, 250, ${m.alpha})`;
+      const px = m.x * w;
+      const py = m.y * h;
+      ctx.globalAlpha = m.alpha;
+      ctx.fillStyle = m.layer === 2 ? "#f4fbff" : "#dceef6";
       ctx.beginPath();
-      ctx.arc(m.x * w, m.y * h, m.r, 0, Math.PI * 2);
+      ctx.arc(px, py, m.r, 0, Math.PI * 2);
       ctx.fill();
+
+      // Soft halo around larger foreground flakes
+      if (m.layer === 2) {
+        ctx.globalAlpha = m.alpha * 0.28;
+        ctx.beginPath();
+        ctx.arc(px, py, m.r * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
+    ctx.globalAlpha = 1;
 
     // Water spray & spark particles
     for (let i = 0; i < sprays.length; i++) {
@@ -879,7 +973,7 @@ window.FjordRenderer = (function () {
     }
   }
 
-  function render(ctx, layout, session, vessel, beacons, hazards, atmosphere, sprays) {
+  function render(ctx, layout, session, vessel, beacons, hazards, atmosphere, sprays, iceParticles) {
     const width = layout.width;
     const height = layout.height;
     const waterY = layout.waterY;
@@ -932,7 +1026,10 @@ window.FjordRenderer = (function () {
     // Animated glacial water foreground
     drawWater(ctx, width, height, waterY, session, palette);
 
-    // Atmosphere & sprays
+    // Subtle shimmering floating ice particles along the water
+    drawFloatingIceParticles(ctx, iceParticles, layout, session, palette);
+
+    // Atmosphere (animated snowfall) & sprays
     drawParticles(ctx, atmosphere, sprays, width, height);
 
     // Live inclinometer dial & wind indicator during gameplay/paused
