@@ -21,6 +21,8 @@ window.FjordGame = function (canvas, ui) {
   let vessel = ENT.createVessel();
   let beacons = [];
   let hazards = [];
+  let cargo = [];
+  let cargoTimer = 4.5;
   let sprays = [];
   let atmosphere = ENT.createAtmosphere(72);
   let iceParticles = ENT.createFloatingIceParticles(28);
@@ -42,6 +44,10 @@ window.FjordGame = function (canvas, ui) {
     vessel = ENT.createVessel();
     beacons = [ENT.createBeacon(width * 0.78, 1)];
     hazards = [];
+    cargo = [ENT.createCargoCrate(1, 160)];
+    cargo[0].dropOffset = 0;
+    cargo[0].landed = true;
+    cargoTimer = 4.5;
     sprays = [];
     session.targetTilt = beacons[0].targetTilt;
     session.targetBand = beacons[0].bandHalf;
@@ -247,13 +253,62 @@ window.FjordGame = function (canvas, ui) {
       vessel.sledPuffTimer = 0.07;
     }
 
+    // --- Cargo weight distribution & periodic supply drops ---
+    cargoTimer -= dt;
+    if (cargoTimer <= 0) {
+      if (cargo.length >= CFG.MAX_CARGO_CRATES) {
+        cargo.shift(); // unload oldest crate as expedition progresses
+      }
+      // Bias slightly toward adding interesting imbalance (occasionally heavier in higher sectors)
+      const side = Math.random() > 0.5 ? 1 : -1;
+      const masses = session.sector >= 3 ? [160, 200, 240, 260] : [120, 160, 200, 240];
+      const mass = masses[Math.floor(Math.random() * masses.length)];
+      const crate = ENT.createCargoCrate(side, mass);
+      cargo.push(crate);
+      const sideLabel = side < 0 ? "PORT" : "STBD";
+      session.popups.push(
+        ENT.createPopup(
+          vesselX + crate.pos * 78 * layout.entityScale,
+          waterY + wave.offsetY - 94 * layout.entityScale,
+          `+${mass}kg ${sideLabel}`,
+          CFG.COLORS.amber
+        )
+      );
+      const minT = Math.max(3.8, CFG.CARGO_SPAWN_MIN - (session.sector - 1) * 0.35);
+      const maxT = Math.max(6.2, CFG.CARGO_SPAWN_MAX - (session.sector - 1) * 0.45);
+      cargoTimer = minT + Math.random() * (maxT - minT);
+    }
+
+    let cargoNetMoment = 0;
+    for (let i = 0; i < cargo.length; i++) {
+      const c = cargo[i];
+      c.age += dt;
+      if (!c.landed) {
+        c.dropVel += 220 * dt;
+        c.dropOffset += c.dropVel * dt;
+        if (c.dropOffset >= 0) {
+          c.dropOffset = 0;
+          c.dropVel = 0;
+          c.landed = true;
+          const cx = vesselX + c.pos * 84 * layout.entityScale;
+          spawnSprayBurst(cx, waterY + wave.offsetY - 16 * layout.entityScale, 4, "rgba(235, 247, 252, 0.72)", 0.38);
+          AUDIO.playBallast();
+        }
+      }
+      cargoNetMoment += c.mass * c.pos;
+    }
+    // Clamp extreme imbalance so player can always recover with the ballast sled
+    cargoNetMoment = Math.max(-220, Math.min(220, cargoNetMoment));
+    vessel.cargoNetMoment = cargoNetMoment;
+
     // --- Balance-driven equilibrium physics ---
-    // Center-of-mass equilibrium shifts continuously with ballast sled, wave slope & wind
+    // Center-of-mass equilibrium shifts continuously with ballast sled, cargo load, wave slope & wind
     const ballastEqDeg = vessel.sledPos * CFG.MAX_SLED_EQ_DEG;
+    const cargoEqDeg = cargoNetMoment * CFG.CARGO_EQ_FACTOR;
     const windEqDeg = session.windForce * 0.42;
     const eqTiltDeg = Math.max(
       -CFG.MAX_TILT_DEG,
-      Math.min(CFG.MAX_TILT_DEG, ballastEqDeg + wave.slopeDeg * 0.92 + windEqDeg)
+      Math.min(CFG.MAX_TILT_DEG, ballastEqDeg + cargoEqDeg + wave.slopeDeg * 0.92 + windEqDeg)
     );
     vessel.eqTiltDeg = eqTiltDeg;
 
@@ -414,6 +469,11 @@ window.FjordGame = function (canvas, ui) {
         session.hull = Math.max(0, session.hull - CFG.HAZARD_DAMAGE);
         session.combo = 1;
         vessel.angularVel += (Math.random() > 0.5 ? 1 : -1) * 44;
+        // Ice impact rattles cargo slightly outward
+        for (let ci = 0; ci < cargo.length; ci++) {
+          const push = (cargo[ci].pos >= 0 ? 1 : -1) * 0.08;
+          cargo[ci].pos = Math.max(-0.84, Math.min(0.84, cargo[ci].pos + push));
+        }
         session.screenShake = 8;
         session.flashColor = CFG.COLORS.danger;
         session.flashAlpha = 0.22;
@@ -485,7 +545,7 @@ window.FjordGame = function (canvas, ui) {
       accumulator -= CFG.FIXED_DT;
     }
 
-    RENDERER.render(ctx, layout, session, vessel, beacons, hazards, atmosphere, sprays, iceParticles);
+    RENDERER.render(ctx, layout, session, vessel, beacons, hazards, atmosphere, sprays, iceParticles, cargo);
     rafId = window.requestAnimationFrame(frame);
   }
 

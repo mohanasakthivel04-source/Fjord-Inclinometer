@@ -19,6 +19,12 @@ window.FJORD_CONFIG = {
   MAX_SLED_EQ_DEG: 32,      // platform equilibrium tilt at full sled offset (±1)
   SLED_TORQUE: 62,          // deg/s^2 tipping torque from sled weight offset
 
+  // Cargo weight distribution mechanics
+  MAX_CARGO_CRATES: 4,
+  CARGO_EQ_FACTOR: 0.095,   // deg equilibrium tilt per (kg * normalized_offset)
+  CARGO_SPAWN_MIN: 5.5,     // seconds between cargo load changes
+  CARGO_SPAWN_MAX: 9.0,
+
   // Vessel control & damping
   CONTROL_TORQUE: 12,       // subtle direct trim torque layered with sled weight
   RIGHTING_TORQUE: 26,      // buoyancy spring restoring toward balance equilibrium

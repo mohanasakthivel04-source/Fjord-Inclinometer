@@ -33,8 +33,26 @@ window.FjordEntities = (function () {
       sledPos: 0,
       sledVel: 0,
       sledPuffTimer: 0,
-      // Instantaneous balance equilibrium angle driven by sled weight + waves + wind
-      eqTiltDeg: 0
+      // Instantaneous balance equilibrium angle driven by sled weight + cargo + waves + wind
+      eqTiltDeg: 0,
+      cargoNetMoment: 0 // signed kg*offset summary for HUD/visual feedback
+    };
+  }
+
+  function createCargoCrate(side, mass) {
+    // Place crates along port (-0.82..-0.30) or starboard (+0.30..+0.82) deck slots
+    const chosenSide = side || (Math.random() > 0.5 ? 1 : -1);
+    const pos = chosenSide * (0.34 + Math.random() * 0.44);
+    const kg = mass || [120, 160, 200, 240][Math.floor(Math.random() * 4)];
+    const kind = kg >= 200 ? "steel" : kg >= 160 ? "wood" : "drum";
+    return {
+      pos: pos,
+      mass: kg,
+      kind: kind,
+      dropOffset: -42, // falls smoothly onto deck
+      dropVel: 0,
+      landed: false,
+      age: 0
     };
   }
 
@@ -130,6 +148,7 @@ window.FjordEntities = (function () {
   return {
     sampleWave: sampleWave,
     createVessel: createVessel,
+    createCargoCrate: createCargoCrate,
     createBeacon: createBeacon,
     createHazard: createHazard,
     createAtmosphere: createAtmosphere,

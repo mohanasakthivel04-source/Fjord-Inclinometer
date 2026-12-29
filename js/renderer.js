@@ -796,6 +796,76 @@ window.FjordRenderer = (function () {
     ctx.restore();
   }
 
+  function drawCargoCrates(ctx, layout, vessel, session, cargo) {
+    if (!cargo || !cargo.length) return;
+    const x = layout.width * layout.vesselXRatio;
+    const wave = ENT.sampleWave(x, session.worldX, session.time, session.waveAmp, session.waveSpeed);
+    const y = layout.waterY + wave.offsetY + vessel.bobY;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((vessel.tiltDeg * Math.PI) / 180);
+    ctx.scale(layout.entityScale, layout.entityScale);
+    // Seated along the snow deck behind the ballast sled rail
+    ctx.translate(0, -18);
+
+    for (let i = 0; i < cargo.length; i++) {
+      const c = cargo[i];
+      const cx = c.pos * 92;
+      const cy = c.dropOffset || 0;
+      const size = c.mass >= 220 ? 22 : c.mass >= 160 ? 19 : 16;
+      const hw = size * 0.5;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Subtle snow contact shadow once landed
+      if (c.landed) {
+        ctx.fillStyle = "rgba(18, 48, 66, 0.30)";
+        ctx.beginPath();
+        ctx.ellipse(0, 1, hw + 2, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (c.kind === "steel") {
+        ctx.fillStyle = "#334d5c";
+        ctx.strokeStyle = "#b8ced9";
+      } else if (c.kind === "wood") {
+        ctx.fillStyle = "#8a5a32";
+        ctx.strokeStyle = "#d9ad6c";
+      } else {
+        ctx.fillStyle = "#a8463e";
+        ctx.strokeStyle = "#f2cf8d";
+      }
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-hw, -size, size, size, 2.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Diagonal crate bracing
+      ctx.strokeStyle = "rgba(15, 28, 38, 0.35)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-hw + 2.5, -size + 2.5);
+      ctx.lineTo(hw - 2.5, -2.5);
+      ctx.moveTo(hw - 2.5, -size + 2.5);
+      ctx.lineTo(-hw + 2.5, -2.5);
+      ctx.stroke();
+
+      // Weight label painted onto crate face
+      ctx.fillStyle = "#f4f8fa";
+      ctx.font = "700 6.5px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${c.mass}`, 0, -size * 0.5);
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
   function drawBallastSled(ctx, layout, vessel, session) {
     const x = layout.width * layout.vesselXRatio;
     const wave = ENT.sampleWave(x, session.worldX, session.time, session.waveAmp, session.waveSpeed);
@@ -1640,7 +1710,7 @@ window.FjordRenderer = (function () {
     }
   }
 
-  function render(ctx, layout, session, vessel, beacons, hazards, atmosphere, sprays, iceParticles) {
+  function render(ctx, layout, session, vessel, beacons, hazards, atmosphere, sprays, iceParticles, cargo) {
     const width = layout.width;
     const height = layout.height;
     const waterY = layout.waterY;
@@ -1687,8 +1757,9 @@ window.FjordRenderer = (function () {
       drawHazard(ctx, hazards[i], layout, session);
     }
 
-    // Central floating glacier-floe platform, detailed inclinometer rig & movable ballast sled
+    // Central floating glacier-floe platform, cargo crates, inclinometer rig & movable ballast sled
     drawGlacierFloePlatform(ctx, layout, vessel, session, palette);
+    drawCargoCrates(ctx, layout, vessel, session, cargo);
     drawInclinometerRig(ctx, layout, vessel, session);
     drawBallastSled(ctx, layout, vessel, session);
 
